@@ -1,0 +1,121 @@
+# Stage 2 of swiss-review. In stage 1 no repository holds this file.
+# A repository holds this file as .github/workflows/swiss-review.yml and the
+# engineering plugin's skills/swiss-review/scripts/swiss_review_check.py as
+# .github/scripts/swiss_review_check.py. Both are copies from the plugin.
+# The check runs no model and needs no access to the plugins repository.
+name: Swiss review
+
+on:
+  pull_request:
+    # edited: a new base branch changes the patch-id without a push.
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: read
+
+# Runs of the same pull request and head wait for each other, also across base
+# branches, so the check of the current base and head below and the post that
+# follows it never overlap with another run's. A run of another head does not wait.
+# The default queue keeps 1 pending run and replaces it, so a rerun of an older
+# event would drop the pending run of the current base: queue: max keeps every run.
+concurrency:
+  group: swiss-review-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+  queue: max
+
+jobs:
+  # A job ends only as passed or failed. A pull request that no swiss-review ran
+  # gets its own result, so the job posts the swiss-review-check check run. The
+  # job fails when the check run fails, so a ruleset that requires the job gets
+  # the same result.
+  swiss-review-lookup:
+    name: swiss-review-lookup
+    runs-on: ubuntu-latest
+    steps:
+      # The pull_request event checks out a merge commit by default. The
+      # patch-id is defined on the branch head against its merge base.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: Find the swiss-review record of the patch-id
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CHECK: .github/scripts/swiss_review_check.py
+          GH_TOKEN: ${{ github.token }}
+          # neutral while branch protection does not require the check, failure when it does.
+          MISSING_CONCLUSION: neutral
+          REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          out="$RUNNER_TEMP/swiss-review-check.txt"
+          status=0
+          case "$MISSING_CONCLUSION" in
+            neutral|failure) : > "$out" ;;
+            *) echo "MISSING_CONCLUSION is '$MISSING_CONCLUSION', not neutral or failure." > "$out"; status=2 ;;
+          esac
+          # The repository's current default branch, not the event's: a rerun after a
+          # change of the default branch must not run the script of the former one.
+          if [ "$status" -eq 0 ]; then
+            default_branch="$(gh api "repos/$REPOSITORY" --jq .default_branch 2> "$out")" && [ -n "$default_branch" ] \
+              || status=2
+          fi
+          if [ "$status" -eq 0 ]; then
+            git fetch --quiet --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF" \
+              "+refs/heads/$default_branch:refs/swiss-review-verifier" > "$out" 2>&1 || status=2
+          fi
+          # Only the default branch's copy runs: the token can write check runs, so
+          # code of the pull request, of its base branch or of a tag never runs with it.
+          # A pull request can still edit this workflow file: protect .github/ with
+          # required owner review.
+          if [ "$status" -eq 0 ] && ! git cat-file -e "refs/swiss-review-verifier:$CHECK" 2> /dev/null; then
+            echo "The default branch has no $CHECK, so the check runs after the pull request that adds it merges." > "$out"
+            status=4
+          fi
+          if [ "$status" -eq 0 ]; then
+            git show "refs/swiss-review-verifier:$CHECK" > "$RUNNER_TEMP/swiss_review_check.py" 2> "$out" || status=2
+          fi
+          if [ "$status" -eq 0 ]; then
+            python3 -I "$RUNNER_TEMP/swiss_review_check.py" --base-ref "$BASE_REF" --head "$HEAD_SHA" \
+              > "$out" 2>&1 || status=$?
+          fi
+          cat "$out"
+          case "$status" in
+            0) conclusion=success title="Reviewed by swiss-review" ;;
+            1) conclusion=failure title="The swiss-review record does not prove the review" ;;
+            3) conclusion="$MISSING_CONCLUSION" title="Not reviewed by swiss-review" ;;
+            4) conclusion="$MISSING_CONCLUSION" title="The default branch has no swiss-review check" ;;
+            *) conclusion=failure title="The swiss-review check stopped with an error" ;;
+          esac
+          if [ "$conclusion" = neutral ]; then
+            echo "The check is informational and does not block the merge." >> "$out"
+          fi
+          # Each attempt first reads the pull request's current base branch and head. A run
+          # of an older event posts nothing when they changed. The checks API takes a
+          # summary of at most 65,535 characters. A result that is not posted after 3
+          # attempts fails the job, because the check run of an earlier run would stay in place.
+          posted=0
+          for attempt in 1 2 3; do
+            if current="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" --jq '.base.ref + " " + .head.sha')" \
+              && [ -n "$current" ]; then
+              if [ "$current" != "$BASE_REF $HEAD_SHA" ]; then
+                echo "The pull request now has the base branch and head $current, so this run posts nothing."
+                exit 0
+              fi
+              if gh api "repos/$REPOSITORY/check-runs" -f name=swiss-review-check -f head_sha="$HEAD_SHA" \
+                -f status=completed -f conclusion="$conclusion" -f details_url="$RUN_URL" \
+                -f "output[title]=$title" -f "output[summary]=$(head -c 60000 "$out")" > /dev/null; then
+                posted=1
+                break
+              fi
+            fi
+            [ "$attempt" -eq 3 ] || sleep 5
+          done
+          if [ "$posted" -eq 0 ]; then
+            echo "::error::The swiss-review-check check run was not posted."
+            exit 1
+          fi
+          [ "$conclusion" != failure ]
