@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Swiss review CI check: passes when origin holds a swiss-review record ref for the branch's patch-id.
 
-The pre-push hook of swiss-review pushes the record as refs/swiss-review/<patch-id>:
+The pre-push hook of swiss-review pushes the record as refs/swiss-review/<scheme>/<patch-id>:
 a commit whose message body is the review's result JSON.
 
 Standalone and standard library only: a repository copies this file next to
@@ -15,28 +15,37 @@ A workflow can report a branch that no swiss-review ran apart from a record that
 """
 
 import argparse
+import atexit
 import codecs
 import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import traceback
 
-# Raise the scheme when the hashed text changes, such as through DIFF_ARGS. A
-# copied check with another scheme then names the cause instead of failing on a
-# patch-id mismatch.
-PATCH_ID_SCHEME = 5
+# Raise the scheme when the hashed text changes, such as through DIFF_ARGS. The
+# record ref holds the scheme, so a copied check that finds only records of a
+# newer scheme names the cause instead of reporting no record.
+PATCH_ID_SCHEME = 6
 RECORD_REF_PREFIX = "refs/swiss-review/"
+# The repository variables of the caller, which would point git at the caller's repository.
+REPOSITORY_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                        "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE")
 RECORD_SUBJECT = "swiss-review record"
 PASSING_OUTCOMES = ("converged", "accepted")
 
 # Every option that changes diff text is pinned, so a developer's git config
 # (diff.noprefix, diff.algorithm, diff.renames, diff.interHunkContext,
 # diff.orderFile, diff.suppressBlankEmpty, diff.indentHeuristic, an external
-# diff tool, an attributes file that marks text as binary) cannot
-# make the developer's patch-id differ from the one CI computes. -U3 keeps 3
+# diff tool) cannot make the developer's patch-id differ from the one CI
+# computes. branch_diff runs it outside the repository's attributes, see
+# isolated_env. --text is not an option: git patch-id stops reading a line at
+# a NUL byte, so 2 different edits after a NUL would get the same patch-id.
+# -U3 keeps 3
 # context lines, so a line moved to another place changes the patch-id.
 # Without them a moved line keeps the patch-id of code that nobody reviewed. A
 # clean rebase onto a main that edited a line next to a hunk changes it too,
@@ -73,17 +82,18 @@ class ReviewError(Exception):
     """A refusal or a failed precondition. The message tells the user what to do."""
 
 
-def git(*args, cwd=None, check=True, stdin=None):
+def git(*args, cwd=None, check=True, stdin=None, env=None):
     """git's output as text that round-trips to its bytes.
 
     Text mode would turn a carriage return into a line break, so code after it would drop out of the
     patch-id, and it would fail on a source file that is not UTF-8. GIT_DIFF_OPTS overrides the pinned -U3 of
-    DIFF_ARGS, so git runs without it.
+    DIFF_ARGS, so git runs without it. env sets variables of the environment, and a value of None removes one.
     """
+    merged = {**{name: value for name, value in os.environ.items() if name != "GIT_DIFF_OPTS"}, **(env or {})}
     result = subprocess.run(
         ["git", *args],
         cwd=cwd,
-        env={name: value for name, value in os.environ.items() if name != "GIT_DIFF_OPTS"},
+        env={name: value for name, value in merged.items() if value is not None},
         input=stdin.encode("utf-8", "surrogateescape") if stdin is not None else None,
         capture_output=True,
     )
@@ -105,8 +115,54 @@ def merge_base(base, head="HEAD"):
     return out
 
 
+_ISOLATED = {}
+
+
+def isolated_env():
+    """(env, empty tree) for a git that reads this repository's objects and none of its attributes files.
+
+    GIT_DIR names an empty scratch repository, so .git/info/attributes is never read. It is made with an empty
+    template, so a developer's init.templateDir cannot give it an info/attributes. Its alternates file lists the
+    repository's object folders as bytes, so a colon or a byte that is not UTF-8 in a path keeps working. attr.tree
+    set to the empty tree replaces the work-tree and index .gitattributes, GIT_ATTR_SOURCE is dropped because it
+    would replace attr.tree, GIT_ATTR_NOSYSTEM drops the system file, and DIFF_ARGS drops the global one.
+    """
+    common = git("rev-parse", "--path-format=absolute", "--git-common-dir").rstrip("\n")
+    if common not in _ISOLATED:
+        # --git-path follows GIT_OBJECT_DIRECTORY, and the caller's GIT_ALTERNATE_OBJECT_DIRECTORIES count too.
+        objects = os.fsencode(git("rev-parse", "--path-format=absolute", "--git-path", "objects").rstrip("\n"))
+        folders = [objects]
+        listed = os.path.join(objects, b"info", b"alternates")
+        if os.path.exists(listed):
+            with open(listed, "rb") as alternates:
+                folders += [os.path.join(objects, line.rstrip(b"\n")) for line in alternates
+                            if line.strip() and not line.startswith(b"#")]
+        folders += [os.fsencode(folder) for folder in
+                    os.environ.get("GIT_ALTERNATE_OBJECT_DIRECTORIES", "").split(os.pathsep) if folder]
+        scratch = tempfile.mkdtemp(prefix="swiss-review-diff-")
+        atexit.register(shutil.rmtree, scratch, True)
+        git("init", "--quiet", "--bare", "--template=",
+            f"--object-format={git('rev-parse', '--show-object-format').strip()}", scratch,
+            env=dict.fromkeys(REPOSITORY_VARIABLES))
+        os.makedirs(os.path.join(scratch, "objects", "info"), exist_ok=True)
+        with open(os.path.join(scratch, "objects", "info", "alternates"), "wb") as alternates:
+            alternates.write(b"".join(folder + b"\n" for folder in folders))
+        empty_tree = git("hash-object", "-t", "tree", "/dev/null").strip()
+        _ISOLATED[common] = ({**dict.fromkeys(REPOSITORY_VARIABLES), "GIT_DIR": scratch, "GIT_ATTR_NOSYSTEM": "1",
+                              "GIT_ATTR_SOURCE": None}, empty_tree)
+    return _ISOLATED[common]
+
+
 def branch_diff(base_sha, head="HEAD"):
-    return git(*DIFF_ARGS, base_sha, head)
+    """The diff that the patch-id hashes. It runs outside the repository's attributes: an attributes file of the
+    developer's clone, such as .git/info/attributes, can mark a text file as binary and change the diff text."""
+    base, tip = (git("rev-parse", "--verify", f"{rev}^{{commit}}").strip() for rev in (base_sha, head))
+    if git("config", "--get-regexp", r"^remote\..*\.promisor$", check=False).strip():
+        # The scratch repository has no remote to fetch a blob that a partial clone has not fetched yet. A diff in
+        # the repository fetches them into it.
+        git("diff", "--numstat", "--no-relative", base, tip)
+    env, empty_tree = isolated_env()
+    return git("-c", f"attr.tree={empty_tree}", *DIFF_ARGS, base, tip, env=env)
 
 
 def diff_patch_id(diff_text):
@@ -129,7 +185,15 @@ def patch_id_of(diff_text, head="HEAD"):
     if patch_id is None:
         raise ReviewError("The branch has no changes against its merge base.")
     anchors = "\n".join(hunk_anchors(diff_text, head))
-    return hashlib.sha1(f"{patch_id}\n{anchors}".encode("utf-8", "surrogateescape")).hexdigest()
+    text = f"{patch_id}\n{anchors}"
+    if "\0" in diff_text:
+        # git patch-id stops reading a line at a NUL byte. git diffs a file as text when its first 8000 bytes hold
+        # no NUL, so a NUL after them reaches patch-id, and 2 different edits after it would share the id.
+        # The hunk headers hold line numbers and the index lines hold the base's blob ids, which a clean rebase
+        # changes, so they are left out, as git patch-id leaves them out.
+        body = "\n".join(line for line in split_lines(diff_text) if not line.startswith(("@@ ", "index ")))
+        text += "\n" + hashlib.sha1(body.encode("utf-8", "surrogateescape")).hexdigest()
+    return hashlib.sha1(text.encode("utf-8", "surrogateescape")).hexdigest()
 
 
 def branch_patch_id(base, head="HEAD"):
@@ -140,7 +204,8 @@ def unquote_path(path):
     """A path as git prints it with core.quotePath=true: C-quoted when it has special characters."""
     if not path.startswith('"'):
         return path
-    return codecs.escape_decode(path[1:-1].encode())[0].decode("utf-8", errors="replace")
+    # git names files by bytes. surrogateescape keeps a byte that is not UTF-8, so git show finds the file.
+    return codecs.escape_decode(path[1:-1].encode())[0].decode("utf-8", errors="surrogateescape")
 
 
 def header_path(value):
@@ -190,9 +255,12 @@ def indent_of(text):
 
 
 def enclosing_lines(lines, index, indent):
-    """The less-indented lines above lines[index], outermost first."""
+    """The less-indented lines above lines[index], outermost first.
+
+    lines is empty when git show cannot read the file at the head, so index can lie past its end.
+    """
     chain = []
-    for position in range(index - 1, -1, -1):
+    for position in range(min(index, len(lines)) - 1, -1, -1):
         text = lines[position]
         if text.strip() and indent_of(text) < indent:
             chain.append(block_name(lines, position))
@@ -215,7 +283,7 @@ def block_name(lines, position):
 
 
 def record_ref(patch_id):
-    return f"{RECORD_REF_PREFIX}{patch_id}"
+    return f"{RECORD_REF_PREFIX}{PATCH_ID_SCHEME}/{patch_id}"
 
 
 def record_message(result):
@@ -234,24 +302,42 @@ def read_record(sha):
     return record if isinstance(record, dict) else None
 
 
-def listed_record(ref):
-    """The SHA that origin's ref points to, or None. ls-remote matches the tail of a ref name, so a branch
-    named like the ref would match too: only the exact name counts."""
-    for line in split_lines(git("ls-remote", "origin", ref)):
-        sha, _, name = line.partition("\t")
-        if name == ref:
-            return sha
-    return None
+def origin_records(pattern):
+    """(scheme, ref) of each record ref on origin that matches pattern.
+
+    ls-remote matches a pattern against the tail of each ref name, so a branch whose name ends like a record ref
+    would match too: only a name refs/swiss-review/<scheme>/<patch-id> counts.
+    """
+    exact = re.compile(rf"^{re.escape(RECORD_REF_PREFIX)}(\d+)/[0-9a-f]{{40}}$")
+    found = []
+    for line in split_lines(git("ls-remote", "origin", pattern)):
+        _, _, name = line.partition("\t")
+        match = exact.match(name)
+        if match:
+            found.append((int(match.group(1)), name))
+    return found
+
+
+def listed_records(patch_id):
+    """The refs of origin's records of this patch-id, highest scheme first.
+
+    A record of any scheme counts: the patch-id is a hash of the diff text, so a record whose patch-id equals the
+    one this check computes is a review of the same diff.
+    """
+    found = [(scheme, ref) for scheme, ref in origin_records(f"{RECORD_REF_PREFIX}*/{patch_id}")
+             if ref.endswith(f"/{patch_id}")]
+    return [ref for _, ref in sorted(found, reverse=True)]
+
+
+def newer_schemes():
+    """The schemes above this check's scheme that origin holds records of: this copy of the check is then old."""
+    return sorted({scheme for scheme, _ in origin_records(f"{RECORD_REF_PREFIX}*") if scheme > PATCH_ID_SCHEME})
 
 
 def record_problem(record, patch_id):
     """Why a record does not prove the review of this patch-id, or None when it does."""
     if record is None:
         return "its commit message holds no result JSON"
-    if record.get("patch_id_scheme") != PATCH_ID_SCHEME:
-        return (f"it uses patch-id scheme {record.get('patch_id_scheme')}, and this check uses scheme "
-                f"{PATCH_ID_SCHEME}. Copy the swiss_review_check.py of the installed engineering plugin into the "
-                "repository")
     if record.get("patch_id") != patch_id:
         return f"it names the patch-id {record.get('patch_id')}"
     if record.get("outcome") not in PASSING_OUTCOMES:
@@ -266,20 +352,44 @@ def check(base_ref, head="HEAD"):
         print("No record: the branch has no changes against its merge base, so there is nothing to review.")
         return 3
     patch_id = patch_id_of(diff, head)
-    ref = record_ref(patch_id)
     print(f"The pull request's patch-id is {patch_id}.")
-    sha = listed_record(ref)
-    if sha is None:
-        print(f"No record: origin has no {ref}. Run /engineering:swiss-review on the branch until it converges "
-              "or is accepted, then push the branch with the swiss-review pre-push hook installed. "
+    refs = listed_records(patch_id)
+    newer = newer_schemes() if not refs else []
+    if newer:
+        print(f"No record: origin has no record of patch-id {patch_id}, and it holds records of patch-id scheme "
+              f"{', '.join(map(str, newer))}, newer than the scheme {PATCH_ID_SCHEME} of this check. "
+              "Copy the swiss_review_check.py of the installed engineering plugin into the repository.")
+        return 3
+    if not refs:
+        print(f"No record: origin has no record of patch-id {patch_id}. Run /engineering:swiss-review on the "
+              "branch until it converges or is accepted, then push the branch with the swiss-review pre-push hook "
+              "installed. "
               "`swiss_review start` installs the hook. When the record reaches origin after this run, as when "
               "origin already held the reviewed head, rerun the whole workflow run.")
         return 3
-    git("fetch", "--quiet", "--no-tags", "origin", ref)
-    record = read_record(sha)
-    problem = record_problem(record, patch_id)
-    if problem:
-        print(f"Fail: {ref} does not prove the review: {problem}.")
+    # A record of a lower scheme can prove the review when the highest one does not, such as one that names
+    # another outcome.
+    problems = []
+    for ref in refs:
+        # A ref of this run: another fetch or another run of the check in the same checkout can overwrite
+        # FETCH_HEAD or a shared ref.
+        fetched = f"refs/swiss-review-check/{os.getpid()}"
+        try:
+            git("fetch", "--quiet", "--no-tags", "origin", f"+{ref}:{fetched}")
+        except ReviewError:
+            problems.append(f"{ref} is no longer on origin")
+            continue
+        # A second accept of the same patch-id can push a new record between ls-remote and this fetch, and the
+        # listed commit is then not in this clone. Every record of the ref is for this patch-id, so the fetched one
+        # counts.
+        record = read_record(git("rev-parse", fetched).strip())
+        git("update-ref", "-d", fetched)
+        problem = record_problem(record, patch_id)
+        if not problem:
+            break
+        problems.append(f"{ref} does not prove the review: {problem}")
+    else:
+        print(f"Fail: {'; '.join(problems)}.")
         return 1
     print(f"Pass: {ref} records the outcome {record['outcome']}.")
     print(f"Reason: {record.get('reason') or 'none given'}")
