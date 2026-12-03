@@ -51,9 +51,9 @@ func globalFlagUsages(cmd *cobra.Command) string {
 // Root shows all five: it is where they are registered, and where an agent
 // discovers they exist. A command with a record shows what that record honors.
 // A command with no record shows all five, so an unclassified command errs
-// towards advertising a flag that works rather than hiding one. A non-runnable
-// parent has no record of its own, so it shows the union of its descendants' —
-// what an agent can reach by naming a subcommand.
+// towards advertising a flag that works rather than hiding one. A group command
+// has no record of its own, so it shows the union of its descendants' — what an
+// agent can reach by naming a subcommand.
 func advertisedAPIOnlyFlags(cmd *cobra.Command) map[string]bool {
 	if cmd.Parent() == nil {
 		return nameSet(contract.APIOnlyFlags())
@@ -61,7 +61,7 @@ func advertisedAPIOnlyFlags(cmd *cobra.Command) map[string]bool {
 	if record, ok := contract.Lookup(contractPath(cmd)); ok {
 		return nameSet(record.Honored)
 	}
-	if cmd.Runnable() {
+	if !cmd.HasSubCommands() {
 		return nameSet(contract.APIOnlyFlags())
 	}
 
@@ -80,9 +80,9 @@ func advertisedAPIOnlyFlags(cmd *cobra.Command) map[string]bool {
 //
 // It reads the same advertised set the help filter renders, which is what makes
 // "advertised" and "accepted" the same set rather than two that can drift.
-// PersistentPreRunE is cobra's earliest per-command hook and does not run for a
-// non-runnable parent, so the contract this enforces reaches runnable commands
-// only.
+// PersistentPreRunE is cobra's earliest per-command hook. It does not run for
+// a group command, whose Args check ends every run before the hooks, so the
+// contract this enforces reaches the leaf commands only.
 func rejectUnhonoredAPIOnlyFlags(cmd *cobra.Command) error {
 	unhonored := unhonoredAPIOnlyFlags(cmd)
 	if len(unhonored) == 0 {

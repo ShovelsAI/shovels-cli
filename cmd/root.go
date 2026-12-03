@@ -247,6 +247,7 @@ func init() {
 
 	// Emit JSON to stderr on flag-parsing errors instead of cobra's plain text.
 	rootCmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
+		err = groupFlagError(cmd, err)
 		flagErrPrinted = true
 		output.PrintErrorTyped(os.Stderr, err.Error(), 1, client.ErrorTypeClient)
 		return err
@@ -257,6 +258,7 @@ func init() {
 func Execute() int {
 	flagErrPrinted = false
 	defer waitForUpdate()
+	initCobraCommands(rootCmd)
 	if err := rootCmd.Execute(); err != nil {
 		if e, ok := err.(*exitError); ok {
 			return e.code

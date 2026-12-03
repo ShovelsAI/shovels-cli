@@ -25,6 +25,8 @@ on other commands like permits search and contractors search. This command helps
 discover the correct abbreviation from a full or partial state name.
 
 Every response is a JSON envelope: {"data": [...], "meta": {...}}`,
+	Args: groupArgs,
+	RunE: runGroup,
 }
 
 var statesCoverageCmd = newCoverageCmd("state",
