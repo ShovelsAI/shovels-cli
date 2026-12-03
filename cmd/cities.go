@@ -20,10 +20,13 @@ and retrieve permit activity metrics for cities.
 
 Available subcommands:
   search    Search cities by name to get their geo_id for use in --geo-id
+  get       Get a city's name, state, related places and ZIP codes by geo_id
   metrics   View permit activity metrics for a city (current snapshot or monthly)
   coverage  Check which permit fields are reliably populated for a city
 
-Every response is a JSON envelope: {"data": [...], "meta": {...}}`,
+Every response is a JSON envelope: {"data": [...], "meta": {...}}
+get is the exception. Its data is one city object: {"data": {...}, "meta": {}}
+  shovels cities get -- "$GEO" | jq -r '.data.name'`,
 }
 
 var citiesCoverageCmd = newCoverageCmd("city",
@@ -44,6 +47,30 @@ Required flags:
 This endpoint is credit-exempt and not paginated.
 
 Response: {"data": [{"field": "fees", "tier": "missing", "fill_pct": 0.02, "permits_total": 12034}, ...], "meta": {}}`+coverageWhyMissing)
+
+var citiesGetCmd = newGeoGetCmd("/cities",
+	"Get a city's name, state, related places and ZIP codes by geo_id",
+	`Fetch one city by its geo_id. Returns the city's name and state, the
+counties and jurisdictions it lies in as a map of name to geo_id, and its
+ZIP codes.
+
+Note: GEO_ID is a city geo_id and a positional argument, not a flag.
+  Correct:   shovels cities get -- "$GEO"
+  Incorrect: shovels cities get --geo-id "$GEO"
+The "--" ends the flags, so a geo_id that starts with "-" stays an argument.
+
+Resolve a city geo_id first with "cities search". The "// empty" leaves GEO
+empty when the search matches nothing, and get rejects an empty GEO_ID:
+  GEO=$(shovels cities search -q "Miami" | jq -r '.data[0].geo_id // empty')
+  shovels cities get -- "$GEO"
+
+A geo_id of another type (county, jurisdiction or address) returns a
+validation error. ZIP codes and state abbreviations are not city geo_ids. An
+unknown city geo_id returns a not-found error. Both errors exit with code 1.
+
+This endpoint is credit-exempt and not paginated.
+
+Response: {"data": {"geo_id": "...", "name": "SAN FRANCISCO, CA", "state": "CA", "counties": {"NAME": "<geo_id>"}, "jurisdictions": {"NAME": "<geo_id>"}, "zipcodes": ["94102", ...]}, "meta": {}}`)
 
 var citiesSearchCmd = &cobra.Command{
 	Use:   "search",
@@ -214,6 +241,7 @@ func init() {
 	citiesMetricsCmd.AddCommand(citiesMetricsMonthlyCmd)
 
 	citiesCmd.AddCommand(citiesSearchCmd)
+	citiesCmd.AddCommand(citiesGetCmd)
 	citiesCmd.AddCommand(citiesMetricsCmd)
 	citiesCmd.AddCommand(citiesCoverageCmd)
 	rootCmd.AddCommand(citiesCmd)

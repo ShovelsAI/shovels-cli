@@ -191,6 +191,29 @@ func init() {
 				"GEO_ID":          {Type: "string", Description: "Geographic ID as positional argument"},
 			},
 		},
+		"cities get": {
+			SchemaVersion: 1,
+			Command:       "cities get",
+			ResponseFields: map[string]SchemaField{
+				"counties":      {Type: "object", Description: "Counties the city lies in, as a map of county name to county geo_id. The map or any geo_id in it can be null"},
+				"geo_id":        {Type: "string", Description: "Opaque Shovels geographic identifier for this city"},
+				"jurisdictions": {Type: "object", Description: "Jurisdictions the city lies in, as a map of jurisdiction name to jurisdiction geo_id. The map or any geo_id in it can be null"},
+				"name":          {Type: "string", Description: "City name with state"},
+				"state":         {Type: "string", Description: "Two-letter US state abbreviation"},
+				"zipcodes":      {Type: "array", Description: "ZIP codes of the city as strings. The array or any entry in it can be null"},
+			},
+			FieldIndex: []string{
+				"data.counties",
+				"data.geo_id",
+				"data.jurisdictions",
+				"data.name",
+				"data.state",
+				"data.zipcodes",
+			},
+			Filters: map[string]SchemaField{
+				"GEO_ID": {Type: "string", Description: "geo_id from cities search, as positional argument"},
+			},
+		},
 		"cities metrics current": {
 			SchemaVersion: 1,
 			Command:       "cities metrics current",
@@ -705,6 +728,29 @@ func init() {
 				"GEO_ID":          {Type: "string", Description: "Geographic ID as positional argument"},
 			},
 		},
+		"counties get": {
+			SchemaVersion: 1,
+			Command:       "counties get",
+			ResponseFields: map[string]SchemaField{
+				"cities":        {Type: "object", Description: "Cities in the county, as a map of city name to city geo_id. The map or any geo_id in it can be null"},
+				"geo_id":        {Type: "string", Description: "Opaque Shovels geographic identifier for this county"},
+				"jurisdictions": {Type: "object", Description: "Jurisdictions in the county, as a map of jurisdiction name to jurisdiction geo_id. The map or any geo_id in it can be null"},
+				"name":          {Type: "string", Description: "County name with state"},
+				"state":         {Type: "string", Description: "Two-letter US state abbreviation"},
+				"zipcodes":      {Type: "array", Description: "ZIP codes of the county as strings. The array or any entry in it can be null"},
+			},
+			FieldIndex: []string{
+				"data.cities",
+				"data.geo_id",
+				"data.jurisdictions",
+				"data.name",
+				"data.state",
+				"data.zipcodes",
+			},
+			Filters: map[string]SchemaField{
+				"GEO_ID": {Type: "string", Description: "geo_id from counties search, as positional argument"},
+			},
+		},
 		"counties metrics current": {
 			SchemaVersion: 1,
 			Command:       "counties metrics current",
@@ -991,6 +1037,29 @@ func init() {
 				"--coverage-from": {Type: "date", Description: "Start date in YYYY-MM-DD format"},
 				"--coverage-to":   {Type: "date", Description: "End date in YYYY-MM-DD format"},
 				"GEO_ID":          {Type: "string", Description: "Geographic ID as positional argument"},
+			},
+		},
+		"jurisdictions get": {
+			SchemaVersion: 1,
+			Command:       "jurisdictions get",
+			ResponseFields: map[string]SchemaField{
+				"cities":   {Type: "object", Description: "Cities the jurisdiction covers, as a map of city name to city geo_id. The map or any geo_id in it can be null"},
+				"counties": {Type: "object", Description: "Counties the jurisdiction covers, as a map of county name to county geo_id. The map or any geo_id in it can be null"},
+				"geo_id":   {Type: "string", Description: "Opaque Shovels geographic identifier for this jurisdiction"},
+				"name":     {Type: "string", Description: "Jurisdiction name with state"},
+				"state":    {Type: "string", Description: "Two-letter US state abbreviation"},
+				"zipcodes": {Type: "array", Description: "ZIP codes of the jurisdiction as strings. The array or any entry in it can be null"},
+			},
+			FieldIndex: []string{
+				"data.cities",
+				"data.counties",
+				"data.geo_id",
+				"data.name",
+				"data.state",
+				"data.zipcodes",
+			},
+			Filters: map[string]SchemaField{
+				"GEO_ID": {Type: "string", Description: "geo_id from jurisdictions search, as positional argument"},
 			},
 		},
 		"jurisdictions metrics current": {

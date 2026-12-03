@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -48,6 +49,10 @@ var transportOnlyInvocations = map[string]transportOnlyInvocation{
 	"decisions get":   {args: []string{"decisions", "get", "DECISION1"}, path: "/decisions"},
 	"contractors get": {args: []string{"contractors", "get", "CONTRACTOR1"}, path: "/contractors"},
 	"usage":           {args: []string{"usage"}, path: "/usage"},
+
+	"cities get":        {args: []string{"cities", "get", "CITYID"}, path: "/cities"},
+	"counties get":      {args: []string{"counties", "get", "COUNTYID"}, path: "/counties"},
+	"jurisdictions get": {args: []string{"jurisdictions", "get", "JURID"}, path: "/jurisdictions"},
 
 	"cities coverage":        coverageInvocation("cities", "CITYID"),
 	"counties coverage":      coverageInvocation("counties", "COUNTYID"),
@@ -125,6 +130,16 @@ func resetGlobalFlags(t *testing.T) {
 func runThroughRoot(t *testing.T, body string, argv ...string) ([]recordedRequest, string, error) {
 	t.Helper()
 
+	var stdout bytes.Buffer
+	requests, err := runThroughRootTo(t, &stdout, body, argv...)
+	return requests, stdout.String(), err
+}
+
+// runThroughRootTo is runThroughRoot with stdout sent to out, so a case can
+// pose a sink that fails.
+func runThroughRootTo(t *testing.T, out io.Writer, body string, argv ...string) ([]recordedRequest, error) {
+	t.Helper()
+
 	var requests []recordedRequest
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests = append(requests, recordedRequest{path: r.URL.Path, query: r.URL.Query()})
@@ -137,8 +152,7 @@ func runThroughRoot(t *testing.T, body string, argv ...string) ([]recordedReques
 
 	previousConfig := resolvedConfig
 	resetGlobalFlags(t)
-	var stdout bytes.Buffer
-	rootCmd.SetOut(&stdout)
+	rootCmd.SetOut(out)
 	rootCmd.SetArgs(append([]string{"--base-url", srv.URL}, argv...))
 	t.Cleanup(func() {
 		rootCmd.SetArgs(nil)
@@ -152,7 +166,7 @@ func runThroughRoot(t *testing.T, body string, argv ...string) ([]recordedReques
 	// Closing joins the handler goroutines, so the recorded requests are
 	// complete and safe to read once it returns.
 	srv.Close()
-	return requests, stdout.String(), err
+	return requests, err
 }
 
 // dryRunParams runs argv with --dry-run and returns the printed request's
