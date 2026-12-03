@@ -51,6 +51,24 @@ func TestPositionalArgHintPresent(t *testing.T) {
 			correct: "shovels permits get P123",
 			wrong:   "shovels permits get --id P123",
 		},
+		{
+			name:    "cities get",
+			args:    []string{"cities", "get", "--help"},
+			correct: `shovels cities get -- "$GEO"`,
+			wrong:   `shovels cities get --geo-id "$GEO"`,
+		},
+		{
+			name:    "counties get",
+			args:    []string{"counties", "get", "--help"},
+			correct: `shovels counties get -- "$GEO"`,
+			wrong:   `shovels counties get --geo-id "$GEO"`,
+		},
+		{
+			name:    "jurisdictions get",
+			args:    []string{"jurisdictions", "get", "--help"},
+			correct: `shovels jurisdictions get -- "$GEO"`,
+			wrong:   `shovels jurisdictions get --geo-id "$GEO"`,
+		},
 	}
 
 	for _, tc := range commands {

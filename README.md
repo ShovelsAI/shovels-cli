@@ -84,11 +84,14 @@ shovels
 ├── addresses
 │   └── search      Search addresses by street, city, state, or zip
 ├── cities
-│   └── search      Search cities to resolve geo_ids
+│   ├── search      Search cities to resolve geo_ids
+│   └── get         Show related places and ZIP codes for a geo_id
 ├── counties
-│   └── search      Search counties to resolve geo_ids
+│   ├── search      Search counties to resolve geo_ids
+│   └── get         Show related places and ZIP codes for a geo_id
 ├── jurisdictions
-│   └── search      Search jurisdictions to resolve geo_ids
+│   ├── search      Search jurisdictions to resolve geo_ids
+│   └── get         Show related places and ZIP codes for a geo_id
 ├── tags
 │   └── list        List valid permit tags with descriptions
 ├── usage           Show API credit usage
@@ -190,9 +193,17 @@ shovels jurisdictions search -q "Portland"
 # Workflow: resolve a city, then search permits
 GEO=$(shovels cities search -q "Miami" | jq -r '.data[0].geo_id')
 shovels permits search --geo-id "$GEO" --permit-from 2024-01-01 --permit-to 2024-12-31
+
+# Show a city's name, state, counties, jurisdictions and ZIP codes.
+# "// empty" leaves GEO empty when the search matches nothing, and "--"
+# keeps a geo_id that starts with "-" from being read as a flag.
+GEO=$(shovels cities search -q "Miami" | jq -r '.data[0].geo_id // empty')
+shovels cities get -- "$GEO"
 ```
 
-**Required flags:** `--query` (or `-q`)
+**Search required flags:** `--query` (or `-q`)
+
+`get` takes one geo_id of its own type as a positional argument: a city geo_id for `cities get`, a county geo_id for `counties get` and a jurisdiction geo_id for `jurisdictions get`. Its `data` is one object, and the related places are maps of name to geo_id.
 
 ### tags
 

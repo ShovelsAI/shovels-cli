@@ -23,9 +23,10 @@ cmd/            cobra command tree (one file per resource)
   permits.go    permits search / get
   contractors.go
   addresses.go
-  cities.go     cities search (geo_id resolution)
-  counties.go   counties search (geo_id resolution)
-  jurisdictions.go  jurisdictions search (geo_id resolution)
+  cities.go     cities search (geo_id resolution) and get
+  counties.go   counties search (geo_id resolution) and get
+  jurisdictions.go  jurisdictions search (geo_id resolution) and get
+  geoget.go     get GEO_ID, shared by cities, counties and jurisdictions
   tags.go       tags list (tag discovery)
   usage.go
   config.go
@@ -59,7 +60,7 @@ internal/
 |-------|---------|-------|
 | Unit | `go test ./...` | No network calls, no API key. Mock HTTP client; the schema generator guard reads the pinned `cmd/testdata/openapi.json` |
 | Unit, fixtures compiled | `go test -tags=e2e ./cmd/...` | The same `cmd` suite with the `_test-*` fixture commands compiled in. The command-contract guard walks the cobra tree, and the fixtures are only in that tree under this tag, so their classification is checked nowhere else |
-| E2E | `go test -tags=e2e ./e2e/...` | Builds binary, invokes as subprocess. **No API key needed** — every case is served by an httptest stub. Runs in CI on every PR |
+| E2E | `go test -tags=e2e ./e2e/...` | Builds binary, invokes as subprocess. **No API key needed** — every case is served by an httptest stub. The help-pipeline case runs `bash` and `jq`: it skips locally when either is missing and fails in CI, where `CI` is set. Runs in CI on every PR |
 | Integration | `go test -count=1 -tags=integration ./integration/...` | Hits the live API. Requires `SHOVELS_API_KEY` and **fails loudly** without one |
 | LLM Evals | `go test -tags=eval ./evals/... -v -timeout 60m` | Blind LLM usability tests, requires `SHOVELS_API_KEY` + `claude` CLI |
 
@@ -177,4 +178,4 @@ shovels permits search --geo-id <resolved_id> --permit-from 2024-01-01 --permit-
 - All HTTP calls go through `internal/client/` — commands never call `net/http` directly
 - Flag names match API query parameter names where possible (e.g., `--permit-tags` maps to `permit_tags`)
 - Use snake_case in JSON output keys (match API response format)
-- Wrap API responses: `{"data": [...], "meta": {"count": N, "has_more": bool, "credits_used": N, "credits_remaining": N}}`. A capped search adds `"server_capped": N` and reports `has_more` false, since no cursor can reach past the cap. A result that the free plan's record limit cut adds `"result_limit": N` and `"result_truncated": true`, and reports `has_more` false
+- Wrap API responses: `{"data": [...], "meta": {"count": N, "has_more": bool, "credits_used": N, "credits_remaining": N}}`. A capped search adds `"server_capped": N` and reports `has_more` false, since no cursor can reach past the cap. A result that the free plan's record limit cut adds `"result_limit": N` and `"result_truncated": true`, and reports `has_more` false. A single-object response, such as `usage` or a geography `get`, puts the object in `data` and carries only the credit keys the API sent in `meta`

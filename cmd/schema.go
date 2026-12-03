@@ -145,7 +145,9 @@ The schema includes:
   meta_fields      Map of extra meta envelope fields, same shape as response_fields
                    Present only for commands whose meta carries more than
                    count, has_more, and credits
-  field_index      Ordered list of jq-compatible field paths (data[].field, meta.field)
+  field_index      Ordered list of jq-compatible field paths: data[].field for
+                   an array of records, data.field for a single object, and
+                   meta.field
   filters          Map of CLI flag to type and description
 
 Available command paths:
