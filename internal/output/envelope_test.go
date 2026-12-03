@@ -3,6 +3,7 @@ package output
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -258,6 +259,24 @@ func TestPrintSingleEnvelopeShape(t *testing.T) {
 	}
 	if _, ok := env.Meta["credits_used"]; !ok {
 		t.Error("expected credits_used in meta")
+	}
+}
+
+// errWriter rejects every write with err.
+type errWriter struct{ err error }
+
+// Write reports that nothing was written.
+func (w errWriter) Write([]byte) (int, error) { return 0, w.err }
+
+// TestPrintSingleReturnsTheWriteError verifies a failed write reaches the
+// caller rather than being dropped.
+func TestPrintSingleReturnsTheWriteError(t *testing.T) {
+	writeErr := errors.New("no space left on device")
+
+	err := PrintSingle(errWriter{err: writeErr}, map[string]string{"key": "value"}, client.CreditMeta{})
+
+	if !errors.Is(err, writeErr) {
+		t.Errorf("expected %v, got %v", writeErr, err)
 	}
 }
 

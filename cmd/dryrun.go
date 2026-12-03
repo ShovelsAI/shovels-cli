@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -28,15 +29,22 @@ func isDryRun(cmd *cobra.Command) bool {
 // are converted from url.Values to a typed map: single values become strings,
 // multi-values become string arrays.
 func printDryRun(cmd *cobra.Command, endpoint string, query url.Values) error {
-	cfg := ResolvedConfig()
-	fullURL := cfg.BaseURL + endpoint
+	return printDryRunURL(cmd, ResolvedConfig().BaseURL+endpoint, endpoint, query)
+}
 
-	params := valuesToMap(endpoint, query)
+// printDryRunAsSent is printDryRun with the base URL's trailing slash dropped,
+// as client.New drops it, so the preview is the URL the request goes to.
+func printDryRunAsSent(cmd *cobra.Command, endpoint string, query url.Values) error {
+	return printDryRunURL(cmd, strings.TrimRight(ResolvedConfig().BaseURL, "/")+endpoint, endpoint, query)
+}
 
+// printDryRunURL writes the request to fullURL with query as the dry-run
+// JSON. endpoint selects the array-shaped parameters of valuesToMap.
+func printDryRunURL(cmd *cobra.Command, fullURL, endpoint string, query url.Values) error {
 	out := dryRunRequest{
 		Method: "GET",
 		URL:    fullURL,
-		Params: params,
+		Params: valuesToMap(endpoint, query),
 	}
 
 	enc := json.NewEncoder(cmd.OutOrStdout())

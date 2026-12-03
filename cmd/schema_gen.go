@@ -131,12 +131,15 @@ var allCommands = []commandDef{
 	{Command: "contractors employees", ResponseSchema: "Employees", Endpoint: "/contractors/{id}/employees", FiltersFrom: "none"},
 	{Command: "contractors metrics", ResponseSchema: "ContractorsMetricsMonthlyRead", Endpoint: "/contractors/{id}/metrics", FiltersFrom: "contractor_metrics", CreditExempt: true},
 	{Command: "cities search", ResponseSchema: "GeoEntitiesRead", Endpoint: "/cities/search", FiltersFrom: "geo_search"},
+	{Command: "cities get", ResponseSchema: "CitiesDetailsRead", Endpoint: "/cities", FiltersFrom: "geo_get"},
 	{Command: "cities metrics current", ResponseSchema: "CitiesMetricsCurrentRead", Endpoint: "/cities/{geo_id}/metrics/current", FiltersFrom: "metrics_prop"},
 	{Command: "cities metrics monthly", ResponseSchema: "CitiesMetricsMonthlyRead", Endpoint: "/cities/{geo_id}/metrics/monthly", FiltersFrom: "metrics_prop_monthly"},
 	{Command: "counties search", ResponseSchema: "GeoEntitiesRead", Endpoint: "/counties/search", FiltersFrom: "geo_search"},
+	{Command: "counties get", ResponseSchema: "CountiesDetailsRead", Endpoint: "/counties", FiltersFrom: "geo_get"},
 	{Command: "counties metrics current", ResponseSchema: "CountiesMetricsCurrentRead", Endpoint: "/counties/{geo_id}/metrics/current", FiltersFrom: "metrics_prop"},
 	{Command: "counties metrics monthly", ResponseSchema: "CountiesMetricsMonthlyRead", Endpoint: "/counties/{geo_id}/metrics/monthly", FiltersFrom: "metrics_prop_monthly"},
 	{Command: "jurisdictions search", ResponseSchema: "GeoEntitiesRead", Endpoint: "/jurisdictions/search", FiltersFrom: "geo_search"},
+	{Command: "jurisdictions get", ResponseSchema: "JurisdictionsDetailsRead", Endpoint: "/jurisdictions", FiltersFrom: "geo_get"},
 	{Command: "jurisdictions metrics current", ResponseSchema: "JurisdictionsMetricsCurrentRead", Endpoint: "/jurisdictions/{geo_id}/metrics/current", FiltersFrom: "metrics_prop"},
 	{Command: "jurisdictions metrics monthly", ResponseSchema: "JurisdictionsMetricsMonthlyRead", Endpoint: "/jurisdictions/{geo_id}/metrics/monthly", FiltersFrom: "metrics_prop_monthly"},
 	{Command: "addresses search", ResponseSchema: "api__app__models__geo__AddressesRead", Endpoint: "/addresses/search", FiltersFrom: "geo_search"},
@@ -568,10 +571,12 @@ func mergeFields(base map[string]schemaField, overrides map[string]overrideField
 	}
 }
 
-// buildFieldIndex creates the jq-style field path index for a command. The
-// meta fields appended depend on the command's response shape:
-//   - coverage commands are non-paginated and credit-exempt (empty meta
-//     envelope), so no meta fields are added.
+// buildFieldIndex creates the jq-style field path index for a command. A
+// geography get returns one object as data, so its fields index as data.field.
+// Every other command's fields index as data[].field. The meta fields appended
+// depend on the command's response shape:
+//   - coverage and geography get commands are non-paginated and credit-exempt
+//     (empty meta envelope), so no meta fields are added.
 //   - batch-get commands return a non-paginated batch envelope with count,
 //     credits, and a missing list of unresolved IDs, and never has_more.
 //   - credit-exempt paginated commands return count and has_more without credits.
@@ -582,14 +587,19 @@ func mergeFields(base map[string]schemaField, overrides map[string]overrideField
 //
 // Any meta fields the command adds beyond that standard set follow, sorted.
 func buildFieldIndex(fields, metaFields map[string]schemaField, def commandDef) []string {
+	dataPrefix := "data[]."
+	if def.FiltersFrom == "geo_get" {
+		dataPrefix = "data."
+	}
+
 	var index []string
 	for name := range fields {
-		index = append(index, "data[]."+name)
+		index = append(index, dataPrefix+name)
 	}
 	sort.Strings(index)
 
 	switch def.FiltersFrom {
-	case "coverage":
+	case "coverage", "geo_get":
 		// Non-paginated, credit-exempt: empty meta envelope.
 	case "get":
 		index = append(index, "meta.count", "meta.missing", "meta.credits_used", "meta.credits_remaining")
@@ -707,6 +717,9 @@ func buildFilters(def commandDef) map[string]schemaField {
 		filters["ID"] = schemaField{Type: "string", Description: "One or more IDs as positional arguments (max 50)"}
 	case "geo_search":
 		filters["--query"] = schemaField{Type: "string", Description: "Search query string"}
+	case "geo_get":
+		geo := strings.TrimSuffix(def.Command, " get")
+		filters["GEO_ID"] = schemaField{Type: "string", Description: fmt.Sprintf("geo_id from %s search, as positional argument", geo)}
 	case "metrics_prop":
 		filters["GEO_ID"] = schemaField{Type: "string", Description: "Geographic ID as positional argument"}
 		filters["--tag"] = schemaField{Type: "string", Description: "Permit tag: solar, roofing, electrical, etc."}

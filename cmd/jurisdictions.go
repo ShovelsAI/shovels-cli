@@ -20,10 +20,13 @@ and retrieve permit activity metrics for jurisdictions.
 
 Available subcommands:
   search    Search jurisdictions by name to get their geo_id for use in --geo-id
+  get       Get a jurisdiction's name, state, related places and ZIP codes by geo_id
   metrics   View permit activity metrics for a jurisdiction (current snapshot or monthly)
   coverage  Check which permit fields are reliably populated for a jurisdiction
 
-Every response is a JSON envelope: {"data": [...], "meta": {...}}`,
+Every response is a JSON envelope: {"data": [...], "meta": {...}}
+get is the exception. Its data is one jurisdiction object: {"data": {...}, "meta": {}}
+  shovels jurisdictions get -- "$GEO" | jq -r '.data.name'`,
 }
 
 var jurisdictionsCoverageCmd = newCoverageCmd("jurisdiction",
@@ -44,6 +47,31 @@ Required flags:
 This endpoint is credit-exempt and not paginated.
 
 Response: {"data": [{"field": "fees", "tier": "missing", "fill_pct": 0.02, "permits_total": 12034}, ...], "meta": {}}`+coverageWhyMissing)
+
+var jurisdictionsGetCmd = newGeoGetCmd("/jurisdictions",
+	"Get a jurisdiction's name, state, related places and ZIP codes by geo_id",
+	`Fetch one jurisdiction by its geo_id. Returns the jurisdiction's name and
+state, the cities and counties it covers as a map of name to geo_id, and its
+ZIP codes.
+
+Note: GEO_ID is a jurisdiction geo_id and a positional argument, not a flag.
+  Correct:   shovels jurisdictions get -- "$GEO"
+  Incorrect: shovels jurisdictions get --geo-id "$GEO"
+The "--" ends the flags, so a geo_id that starts with "-" stays an argument.
+
+Resolve a jurisdiction geo_id first with "jurisdictions search". The "// empty" leaves GEO
+empty when the search matches nothing, and get rejects an empty GEO_ID:
+  GEO=$(shovels jurisdictions search -q "Portland" | jq -r '.data[0].geo_id // empty')
+  shovels jurisdictions get -- "$GEO"
+
+A geo_id of another type (city, county or address) returns a validation
+error. ZIP codes and state abbreviations are not jurisdiction geo_ids. An
+unknown jurisdiction geo_id returns a not-found error. Both errors exit with
+code 1.
+
+This endpoint is credit-exempt and not paginated.
+
+Response: {"data": {"geo_id": "...", "name": "SAN FRANCISCO, CA", "state": "CA", "cities": {"NAME": "<geo_id>"}, "counties": {"NAME": "<geo_id>"}, "zipcodes": ["94102", ...]}, "meta": {}}`)
 
 var jurisdictionsSearchCmd = &cobra.Command{
 	Use:   "search",
@@ -214,6 +242,7 @@ func init() {
 	jurisdictionsMetricsCmd.AddCommand(jurisdictionsMetricsMonthlyCmd)
 
 	jurisdictionsCmd.AddCommand(jurisdictionsSearchCmd)
+	jurisdictionsCmd.AddCommand(jurisdictionsGetCmd)
 	jurisdictionsCmd.AddCommand(jurisdictionsMetricsCmd)
 	jurisdictionsCmd.AddCommand(jurisdictionsCoverageCmd)
 	rootCmd.AddCommand(jurisdictionsCmd)

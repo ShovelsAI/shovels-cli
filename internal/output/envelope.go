@@ -81,8 +81,9 @@ func PrintBatch(w io.Writer, items []json.RawMessage, missing []string, credits 
 
 // PrintSingle writes a JSON envelope for non-paginated (single object) API
 // responses. The data field contains the object, and meta includes credit
-// information. No count or has_more fields are included.
-func PrintSingle(w io.Writer, data any, credits client.CreditMeta) {
+// information. No count or has_more fields are included. It returns the write
+// error, so a caller can fail when stdout rejects the response.
+func PrintSingle(w io.Writer, data any, credits client.CreditMeta) error {
 	meta := map[string]any{}
 	if credits.CreditsUsed != nil {
 		meta["credits_used"] = *credits.CreditsUsed
@@ -97,5 +98,5 @@ func PrintSingle(w io.Writer, data any, credits client.CreditMeta) {
 	}
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
-	_ = enc.Encode(env)
+	return enc.Encode(env)
 }

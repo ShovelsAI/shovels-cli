@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -24,12 +25,15 @@ func TestGeneratedSchemaCoversAllDataCommands(t *testing.T) {
 		"contractors employees",
 		"contractors metrics",
 		"cities search",
+		"cities get",
 		"cities metrics current",
 		"cities metrics monthly",
 		"counties search",
+		"counties get",
 		"counties metrics current",
 		"counties metrics monthly",
 		"jurisdictions search",
+		"jurisdictions get",
 		"jurisdictions metrics current",
 		"jurisdictions metrics monthly",
 		"addresses search",
@@ -252,16 +256,58 @@ func TestCoverageSchemaTierEnum(t *testing.T) {
 	}
 }
 
+// singleObjectCommands are the commands whose data is one object rather than
+// an array of records.
+var singleObjectCommands = map[string]bool{
+	"cities get":        true,
+	"counties get":      true,
+	"jurisdictions get": true,
+}
+
 // TestSchemaFieldIndexPrefixedWithData verifies response field entries in
-// the field index use the "data[]." prefix for jq compatibility.
+// the field index use the jq path of the command's data shape: "data[]." for
+// an array of records and "data." for a single object.
 func TestSchemaFieldIndexPrefixedWithData(t *testing.T) {
 	for _, cmd := range SchemaCommands() {
 		s := LookupSchema(cmd)
+		dataPrefix := "data[]."
+		if singleObjectCommands[cmd] {
+			dataPrefix = "data."
+		}
 		for _, f := range s.FieldIndex {
-			if !strings.HasPrefix(f, "data[].") && !strings.HasPrefix(f, "meta.") {
-				t.Errorf("schema for %q has field index entry %q without data[]. or meta. prefix", cmd, f)
+			if !strings.HasPrefix(f, dataPrefix) && !strings.HasPrefix(f, "meta.") {
+				t.Errorf("schema for %q has field index entry %q without %s or meta. prefix", cmd, f, dataPrefix)
 			}
 		}
+	}
+}
+
+// TestGeoGetSchemaHasPositionalGeoIDAndNoMeta verifies each geography get
+// schema documents GEO_ID as its only filter and no meta entry, since the
+// endpoint is credit-exempt and not paginated.
+func TestGeoGetSchemaHasPositionalGeoIDAndNoMeta(t *testing.T) {
+	cases := map[string]string{
+		"cities get":        "geo_id from cities search, as positional argument",
+		"counties get":      "geo_id from counties search, as positional argument",
+		"jurisdictions get": "geo_id from jurisdictions search, as positional argument",
+	}
+	for cmd, description := range cases {
+		t.Run(cmd, func(t *testing.T) {
+			s := LookupSchema(cmd)
+			if s == nil {
+				t.Fatalf("schema for %q not found", cmd)
+			}
+
+			want := map[string]SchemaField{"GEO_ID": {Type: "string", Description: description}}
+			if !reflect.DeepEqual(s.Filters, want) {
+				t.Errorf("expected filters %v, got %v", want, s.Filters)
+			}
+			for _, f := range s.FieldIndex {
+				if strings.HasPrefix(f, "meta.") {
+					t.Errorf("expected no meta.* field index entry, got %q", f)
+				}
+			}
+		})
 	}
 }
 

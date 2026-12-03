@@ -313,6 +313,21 @@ cities search:
     state:
       description: "Two-letter US state abbreviation"
 
+cities get:
+  fields:
+    geo_id:
+      description: "Opaque Shovels geographic identifier for this city"
+    name:
+      description: "City name with state"
+    state:
+      description: "Two-letter US state abbreviation"
+    counties:
+      description: "Counties the city lies in, as a map of county name to county geo_id. The map or any geo_id in it can be null"
+    jurisdictions:
+      description: "Jurisdictions the city lies in, as a map of jurisdiction name to jurisdiction geo_id. The map or any geo_id in it can be null"
+    zipcodes:
+      description: "ZIP codes of the city as strings. The array or any entry in it can be null"
+
 cities metrics current:
   fields:
     geo_id:
@@ -384,6 +399,21 @@ counties search:
     state:
       description: "Two-letter US state abbreviation"
 
+counties get:
+  fields:
+    geo_id:
+      description: "Opaque Shovels geographic identifier for this county"
+    name:
+      description: "County name with state"
+    state:
+      description: "Two-letter US state abbreviation"
+    cities:
+      description: "Cities in the county, as a map of city name to city geo_id. The map or any geo_id in it can be null"
+    jurisdictions:
+      description: "Jurisdictions in the county, as a map of jurisdiction name to jurisdiction geo_id. The map or any geo_id in it can be null"
+    zipcodes:
+      description: "ZIP codes of the county as strings. The array or any entry in it can be null"
+
 counties metrics current:
   fields:
     geo_id:
@@ -454,6 +484,21 @@ jurisdictions search:
       description: "Jurisdiction name with state"
     state:
       description: "Two-letter US state abbreviation"
+
+jurisdictions get:
+  fields:
+    geo_id:
+      description: "Opaque Shovels geographic identifier for this jurisdiction"
+    name:
+      description: "Jurisdiction name with state"
+    state:
+      description: "Two-letter US state abbreviation"
+    cities:
+      description: "Cities the jurisdiction covers, as a map of city name to city geo_id. The map or any geo_id in it can be null"
+    counties:
+      description: "Counties the jurisdiction covers, as a map of county name to county geo_id. The map or any geo_id in it can be null"
+    zipcodes:
+      description: "ZIP codes of the jurisdiction as strings. The array or any entry in it can be null"
 
 jurisdictions metrics current:
   fields:
