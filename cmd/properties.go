@@ -55,8 +55,6 @@ Available subcommands:
   get      Retrieve up to 50 properties by their exact address ID
 
 Every response is a JSON envelope: {"data": [...], "meta": {...}}`,
-	Args: groupArgs,
-	RunE: runGroup,
 }
 
 var propertiesSearchCmd = &cobra.Command{

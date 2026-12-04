@@ -41,8 +41,6 @@ Available subcommands:
   get      Retrieve one or more decisions by their exact decision ID
 
 Every response is a JSON envelope: {"data": [...], "meta": {...}}`,
-	Args: groupArgs,
-	RunE: runGroup,
 }
 
 var decisionsSearchCmd = &cobra.Command{

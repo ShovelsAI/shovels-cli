@@ -21,8 +21,6 @@ Available subcommands:
   list   List all permit tags with their descriptions
 
 Every response is a JSON envelope: {"data": [...], "meta": {...}}`,
-	Args: groupArgs,
-	RunE: runGroup,
 }
 
 var tagsListCmd = &cobra.Command{
