@@ -25,6 +25,8 @@ Available subcommands:
   residents  Look up residents at a specific address (personal information)
 
 Every response is a JSON envelope: {"data": [...], "meta": {...}}`,
+	Args: groupArgs,
+	RunE: printGroupHelp,
 }
 
 var addressesSearchCmd = &cobra.Command{
@@ -108,6 +110,8 @@ Available subcommands:
 Resolve an address geo_id first:
   GEO=$(shovels addresses search -q "123 Main St, Miami, FL" | jq -r '.data[0].geo_id')
   shovels addresses metrics current "$GEO" --tag solar`,
+	Args: groupArgs,
+	RunE: printGroupHelp,
 }
 
 var addressesMetricsCurrentCmd = &cobra.Command{
