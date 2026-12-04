@@ -406,7 +406,7 @@ func runPaginatedSearch(cmd *cobra.Command, endpoint string, queryFn func(url.Va
 		return &exitError{code: 1}
 	}
 
-	output.PrintPaginated(cmd.OutOrStdout(), result)
+	output.PrintPaginated(cmd.OutOrStdout(), cmd.ErrOrStderr(), result)
 	return nil
 }
 

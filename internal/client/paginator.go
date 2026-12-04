@@ -146,6 +146,10 @@ type PaginatedResult struct {
 	// carried verbatim: pagination detects presence and never reads inside
 	// the value.
 	TrustSummaries []json.RawMessage
+
+	// ResultLimit is the plan's record limit when it cut the result, and is 0
+	// otherwise.
+	ResultLimit int
 }
 
 // creditsUsedPtr returns a pointer to total if any page reported credits,
@@ -186,6 +190,7 @@ func (c *Client) Paginate(ctx context.Context, path string, query url.Values, lc
 	var lastCreditsRemaining *int
 	var totalCount *TotalCount
 	var trustSummaries []json.RawMessage
+	var resultLimit int
 	firstPage := true
 
 	// capped stays true only while the endpoint behaves as classified. A
@@ -204,6 +209,7 @@ func (c *Client) Paginate(ctx context.Context, path string, query url.Values, lc
 			CreditsRemaining: lastCreditsRemaining,
 			TotalCount:       totalCount,
 			TrustSummaries:   trustSummaries,
+			ResultLimit:      resultLimit,
 		}
 		if capped {
 			result.ServerCap = lc.ServerCap
@@ -266,7 +272,18 @@ func (c *Client) Paginate(ctx context.Context, path string, query url.Values, lc
 			if truncated {
 				collected = collected[:effective]
 			}
-			return finish(collected, truncated && !capped), nil
+			hasMore := truncated && !capped
+			// The plan limit cut the result only when it served the plan's
+			// full limit. A smaller --limit stopped first, and raising it
+			// reaches more records. A capped endpoint keeps has_more false.
+			if resp.ResultLimit > 0 && !capped {
+				if len(collected) >= resp.ResultLimit {
+					resultLimit = resp.ResultLimit
+				} else {
+					hasMore = true
+				}
+			}
+			return finish(collected, hasMore), nil
 		}
 
 		// The endpoint paginates, whatever it was classified as.

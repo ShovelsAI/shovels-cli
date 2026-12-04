@@ -177,4 +177,4 @@ shovels permits search --geo-id <resolved_id> --permit-from 2024-01-01 --permit-
 - All HTTP calls go through `internal/client/` — commands never call `net/http` directly
 - Flag names match API query parameter names where possible (e.g., `--permit-tags` maps to `permit_tags`)
 - Use snake_case in JSON output keys (match API response format)
-- Wrap API responses: `{"data": [...], "meta": {"count": N, "has_more": bool, "credits_used": N, "credits_remaining": N}}`. A capped search adds `"server_capped": N` and reports `has_more` false, since no cursor can reach past the cap
+- Wrap API responses: `{"data": [...], "meta": {"count": N, "has_more": bool, "credits_used": N, "credits_remaining": N}}`. A capped search adds `"server_capped": N` and reports `has_more` false, since no cursor can reach past the cap. A result that the free plan's record limit cut adds `"result_limit": N` and `"result_truncated": true`, and reports `has_more` false

@@ -26,6 +26,10 @@ type Response struct {
 	StatusCode int
 	Body       []byte
 	Credits    CreditMeta
+
+	// ResultLimit is the plan's record limit when the API reports that more
+	// records match than the response holds, and is 0 otherwise.
+	ResultLimit int
 }
 
 // Options configures the Client behavior per-session.
@@ -131,9 +135,10 @@ func (c *Client) doWithRetry(ctx context.Context, req *http.Request) (*Response,
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			credits := extractCredits(resp.Header)
 			return &Response{
-				StatusCode: resp.StatusCode,
-				Body:       body,
-				Credits:    credits,
+				StatusCode:  resp.StatusCode,
+				Body:        body,
+				Credits:     credits,
+				ResultLimit: extractResultLimit(resp.Header),
 			}, nil
 		}
 
@@ -220,6 +225,20 @@ func extractCredits(header http.Header) CreditMeta {
 	}
 
 	return meta
+}
+
+// extractResultLimit reads the free plan's record limit, which the API sends
+// with a null next_cursor. It returns 0 unless X-Result-Truncated says that
+// more records match.
+func extractResultLimit(header http.Header) int {
+	if header.Get("X-Result-Truncated") != "true" {
+		return 0
+	}
+	n, err := strconv.Atoi(header.Get("X-Result-Limit"))
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return n
 }
 
 // extractErrorMessage attempts to extract a human-readable error message

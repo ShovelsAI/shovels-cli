@@ -71,7 +71,7 @@ var testPaginateCmd = &cobra.Command{
 			return &exitError{code: 1}
 		}
 
-		output.PrintPaginated(cmd.OutOrStdout(), result)
+		output.PrintPaginated(cmd.OutOrStdout(), cmd.ErrOrStderr(), result)
 		return nil
 	},
 }

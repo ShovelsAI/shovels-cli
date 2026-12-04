@@ -274,6 +274,8 @@ The `--limit` flag abstracts cursor-based pagination on the commands that follow
 
 `addresses search` returns at most 20 results and `cities search`, `counties search` and `jurisdictions search` at most 15, with no continuation cursor. `--limit` only lowers those counts; nothing raises them, so reaching the matches a cap leaves out means narrowing `--query`. Their envelope carries `"server_capped": N` with `"has_more": false`.
 
+On a cursor-paginated command that costs credits, a free API key gets the first 10 records of a result, and no continuation cursor. A `get` command looks up records by ID and is outside this limit. When that limit stops the result and more records match, the envelope carries `"result_limit": 10` and `"result_truncated": true` with `"has_more": false`, and stderr names the limit and the upgrade link. The exit code stays 0. A smaller `--limit` that stops first reports `"has_more": true`. `shovels schema <command>` lists the 2 keys for each command they apply to.
+
 A command whose result size the endpoint fixes — `usage`, `<geo> coverage`, and the `get` commands — does not accept `--limit` or `--max-records` and fails when passed either. Each command's `--help` lists the global flags it honors.
 
 ## Global flags

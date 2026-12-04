@@ -50,7 +50,12 @@ out. The envelope reports "server_capped": %d with "has_more": false.`, record.C
 This command is cursor-paginated: --limit N stops after N records, and
 --limit all follows the cursor to the --max-records ceiling. "has_more":
 true means the server holds more — raise --limit to reach them, or
---max-records when --limit is already all.`
+--max-records when --limit is already all. On a free API key, a command
+that costs credits returns only the first records of a result. When that
+limit stops the result and more records match, the envelope reports
+"result_limit": N and "result_truncated": true with "has_more": false, and
+stderr carries the upgrade link. A smaller --limit that stops first reports
+"has_more": true.`
 	default:
 		return ""
 	}

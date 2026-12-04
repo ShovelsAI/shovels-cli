@@ -3,6 +3,7 @@ package output
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -28,7 +29,7 @@ func decodeJSONValue(t *testing.T, raw string) any {
 
 func TestPrintPaginatedEnvelopeShape(t *testing.T) {
 	var buf bytes.Buffer
-	PrintPaginated(&buf, &client.PaginatedResult{
+	PrintPaginated(&buf, io.Discard, &client.PaginatedResult{
 		Items:            []json.RawMessage{json.RawMessage(`{"id":1}`), json.RawMessage(`{"id":2}`)},
 		HasMore:          true,
 		CreditsUsed:      intPtr(50),
@@ -82,7 +83,7 @@ func TestPrintPaginatedEnvelopeShape(t *testing.T) {
 
 func TestPrintPaginatedNoCredits(t *testing.T) {
 	var buf bytes.Buffer
-	PrintPaginated(&buf, &client.PaginatedResult{
+	PrintPaginated(&buf, io.Discard, &client.PaginatedResult{
 		Items: []json.RawMessage{json.RawMessage(`{"id":1}`)},
 	})
 
@@ -104,7 +105,7 @@ func TestPrintPaginatedNoCredits(t *testing.T) {
 
 func TestPrintPaginatedCountEqualsActualItems(t *testing.T) {
 	var buf bytes.Buffer
-	PrintPaginated(&buf, &client.PaginatedResult{
+	PrintPaginated(&buf, io.Discard, &client.PaginatedResult{
 		Items: []json.RawMessage{json.RawMessage(`{"id":1}`), json.RawMessage(`{"id":2}`), json.RawMessage(`{"id":3}`)},
 	})
 
@@ -280,7 +281,7 @@ func TestPrintSingleNoCredits(t *testing.T) {
 
 func TestPrintPaginatedWithTotalCount(t *testing.T) {
 	var buf bytes.Buffer
-	PrintPaginated(&buf, &client.PaginatedResult{
+	PrintPaginated(&buf, io.Discard, &client.PaginatedResult{
 		Items:            []json.RawMessage{json.RawMessage(`{"id":1}`)},
 		HasMore:          true,
 		CreditsUsed:      intPtr(1),
@@ -314,7 +315,7 @@ func TestPrintPaginatedWithTotalCount(t *testing.T) {
 
 func TestPrintPaginatedWithTotalCountGte(t *testing.T) {
 	var buf bytes.Buffer
-	PrintPaginated(&buf, &client.PaginatedResult{
+	PrintPaginated(&buf, io.Discard, &client.PaginatedResult{
 		Items:      []json.RawMessage{json.RawMessage(`{"id":1}`)},
 		HasMore:    true,
 		TotalCount: &client.TotalCount{Value: 10000, Relation: "gte"},
@@ -338,7 +339,7 @@ func TestPrintPaginatedWithTotalCountGte(t *testing.T) {
 
 func TestPrintPaginatedNilTotalCountOmitted(t *testing.T) {
 	var buf bytes.Buffer
-	PrintPaginated(&buf, &client.PaginatedResult{
+	PrintPaginated(&buf, io.Discard, &client.PaginatedResult{
 		Items: []json.RawMessage{json.RawMessage(`{"id":1}`)},
 	})
 
@@ -365,7 +366,7 @@ func TestPrintPaginatedTrustSummariesEmitted(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	PrintPaginated(&buf, &client.PaginatedResult{
+	PrintPaginated(&buf, io.Discard, &client.PaginatedResult{
 		Items:          []json.RawMessage{json.RawMessage(`{"id":"a_1"}`)},
 		TrustSummaries: summaries,
 	})
@@ -394,7 +395,7 @@ func TestPrintPaginatedTrustSummariesEmitted(t *testing.T) {
 
 func TestPrintPaginatedTrustSummariesOmittedWhenNone(t *testing.T) {
 	var buf bytes.Buffer
-	PrintPaginated(&buf, &client.PaginatedResult{
+	PrintPaginated(&buf, io.Discard, &client.PaginatedResult{
 		Items: []json.RawMessage{json.RawMessage(`{"id":"a_1"}`)},
 	})
 
@@ -407,5 +408,58 @@ func TestPrintPaginatedTrustSummariesOmittedWhenNone(t *testing.T) {
 
 	if _, ok := env.Meta["trust_summaries"]; ok {
 		t.Errorf("expected trust_summaries to be omitted, got %v", env.Meta["trust_summaries"])
+	}
+}
+
+// TestPrintPaginatedMarksFreeResultLimit checks that a result the free plan
+// cut reports the limit and the truncation in meta.
+func TestPrintPaginatedMarksFreeResultLimit(t *testing.T) {
+	var stdout bytes.Buffer
+
+	PrintPaginated(&stdout, io.Discard, &client.PaginatedResult{
+		Items:       []json.RawMessage{json.RawMessage(`{"id":1}`)},
+		ResultLimit: 10,
+	})
+
+	var env struct {
+		Meta map[string]any `json:"meta"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
+		t.Fatalf("invalid JSON: %v\nraw: %s", err, stdout.String())
+	}
+	got := [2]any{env.Meta["result_limit"], env.Meta["result_truncated"]}
+	want := [2]any{float64(10), true}
+	if got != want {
+		t.Errorf("expected (result_limit, result_truncated)=%v, got %v", want, got)
+	}
+}
+
+// TestPrintPaginatedWritesFreeResultLimitNotice checks the stderr notice that
+// names the free plan's limit and the upgrade link.
+func TestPrintPaginatedWritesFreeResultLimitNotice(t *testing.T) {
+	var stderr bytes.Buffer
+
+	PrintPaginated(io.Discard, &stderr, &client.PaginatedResult{ResultLimit: 10})
+
+	want := "The free plan returns the first 10 records of a result, and more records match. " +
+		"Upgrade to get every record: https://app.shovels.ai/account?tab=subscription\n"
+	if stderr.String() != want {
+		t.Errorf("expected notice %q, got %q", want, stderr.String())
+	}
+}
+
+// TestPrintPaginatedOmitsFreeResultLimitWhenUncut checks that a result the
+// free plan did not cut adds no meta keys and no notice.
+func TestPrintPaginatedOmitsFreeResultLimitWhenUncut(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+
+	PrintPaginated(&stdout, &stderr, &client.PaginatedResult{
+		Items: []json.RawMessage{json.RawMessage(`{"id":1}`)},
+	})
+
+	got := []any{strings.Contains(stdout.String(), "result_"), stderr.String()}
+	want := []any{false, ""}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("expected (result keys in meta, notice)=%v, got %v", want, got)
 	}
 }
