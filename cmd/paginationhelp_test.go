@@ -81,7 +81,7 @@ func paginationDisclosureProblems(t *testing.T, records map[string]contract.Reco
 	t.Helper()
 
 	var problems []string
-	for _, cmd := range runnableCommands(rootCmd) {
+	for _, cmd := range runnableCommands(t, rootCmd) {
 		path := contractPath(cmd)
 		record, ok := records[path]
 		if !ok {

@@ -101,6 +101,12 @@ Resolve a city to a geo_id, then search:
 	SilenceUsage:  true,
 	SilenceErrors: true,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+		// A group command only prints its help, which needs no config, no API
+		// key and no update check.
+		if cmd.HasSubCommands() {
+			return nil
+		}
+
 		// Ahead of config resolution, the auth gate and the autoupdate start: a
 		// config or auth error reported for a command that was never going to
 		// honor the flag sends the caller after the wrong problem, and the
@@ -247,6 +253,13 @@ func init() {
 
 	// Emit JSON to stderr on flag-parsing errors instead of cobra's plain text.
 	rootCmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
+		// A flag of the subcommand the caller meant fails on the group when the
+		// subcommand name is mistyped. The unknown name is the error to report.
+		if checksNames(cmd) {
+			if unknown := cmd.ValidateArgs(cmd.Flags().Args()); unknown != nil {
+				err = unknown
+			}
+		}
 		flagErrPrinted = true
 		output.PrintErrorTyped(os.Stderr, err.Error(), 1, client.ErrorTypeClient)
 		return err
@@ -257,6 +270,7 @@ func init() {
 func Execute() int {
 	flagErrPrinted = false
 	defer waitForUpdate()
+	initBuiltinCommands(rootCmd)
 	if err := rootCmd.Execute(); err != nil {
 		if e, ok := err.(*exitError); ok {
 			return e.code

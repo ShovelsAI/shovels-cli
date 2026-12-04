@@ -38,6 +38,8 @@ To aggregate over a zip exactly, use permits search, which does accept a zip,
 and compute the aggregate yourself.
 
 Every response is a JSON envelope: {"data": [...], "meta": {...}}`,
+	Args: groupArgs,
+	RunE: printGroupHelp,
 }
 
 var zipcodesCoverageCmd = newCoverageCmd("zipcode",
