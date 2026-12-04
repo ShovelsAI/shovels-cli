@@ -54,6 +54,10 @@ func init() {
 				"tag":                       {Type: "string", Description: "Permit tag filter applied to the metrics"},
 				"total_job_value":           {Type: "integer", Description: "Sum of job values across matching permits in this month, in cents (divide by 100 for dollars)", Unit: "cents"},
 			},
+			MetaFields: map[string]SchemaField{
+				"result_limit":     {Type: "integer", Description: "Present only for a free API key, when the free plan's result limit stopped the result and more records match: the plan's record limit. has_more is false wherever this key appears, and stderr carries the upgrade link. A paid plan has no result limit."},
+				"result_truncated": {Type: "boolean", Description: "Present only with result_limit, and always true: more records match than the free plan returns."},
+			},
 			FieldIndex: []string{
 				"data[].avg_approval_duration",
 				"data[].avg_construction_duration",
@@ -68,6 +72,8 @@ func init() {
 				"meta.has_more",
 				"meta.credits_used",
 				"meta.credits_remaining",
+				"meta.result_limit",
+				"meta.result_truncated",
 			},
 			Filters: map[string]SchemaField{
 				"--metric-from": {Type: "date", Description: "Start date in YYYY-MM-DD format"},
@@ -94,6 +100,10 @@ func init() {
 				"zip_code":        {Type: "string", Description: "5-digit zip code"},
 				"zip_code_ext":    {Type: "string", Description: "4-digit zip code extension"},
 			},
+			MetaFields: map[string]SchemaField{
+				"result_limit":     {Type: "integer", Description: "Present only for a free API key, when the free plan's result limit stopped the result and more records match: the plan's record limit. has_more is false wherever this key appears, and stderr carries the upgrade link. A paid plan has no result limit."},
+				"result_truncated": {Type: "boolean", Description: "Present only with result_limit, and always true: more records match than the free plan returns."},
+			},
 			FieldIndex: []string{
 				"data[].city",
 				"data[].income_range",
@@ -112,6 +122,8 @@ func init() {
 				"meta.has_more",
 				"meta.credits_used",
 				"meta.credits_remaining",
+				"meta.result_limit",
+				"meta.result_truncated",
 			},
 			Filters: map[string]SchemaField{},
 		},
@@ -233,6 +245,10 @@ func init() {
 				"tag":                       {Type: "string", Description: "Permit tag filter applied to the metrics"},
 				"total_job_value":           {Type: "integer", Description: "Sum of job values across matching permits in this month, in cents (divide by 100 for dollars)", Unit: "cents"},
 			},
+			MetaFields: map[string]SchemaField{
+				"result_limit":     {Type: "integer", Description: "Present only for a free API key, when the free plan's result limit stopped the result and more records match: the plan's record limit. has_more is false wherever this key appears, and stderr carries the upgrade link. A paid plan has no result limit."},
+				"result_truncated": {Type: "boolean", Description: "Present only with result_limit, and always true: more records match than the free plan returns."},
+			},
 			FieldIndex: []string{
 				"data[].avg_approval_duration",
 				"data[].avg_construction_duration",
@@ -248,6 +264,8 @@ func init() {
 				"meta.has_more",
 				"meta.credits_used",
 				"meta.credits_remaining",
+				"meta.result_limit",
+				"meta.result_truncated",
 			},
 			Filters: map[string]SchemaField{
 				"--metric-from":   {Type: "date", Description: "Start date in YYYY-MM-DD format"},
@@ -310,6 +328,10 @@ func init() {
 				"zip_code":        {Type: "string", Description: "ZIP code of employee's address."},
 				"zip_code_ext":    {Type: "string", Description: "ZIP code extension."},
 			},
+			MetaFields: map[string]SchemaField{
+				"result_limit":     {Type: "integer", Description: "Present only for a free API key, when the free plan's result limit stopped the result and more records match: the plan's record limit. has_more is false wherever this key appears, and stderr carries the upgrade link. A paid plan has no result limit."},
+				"result_truncated": {Type: "boolean", Description: "Present only with result_limit, and always true: more records match than the free plan returns."},
+			},
 			FieldIndex: []string{
 				"data[].age_range",
 				"data[].business_email",
@@ -338,6 +360,8 @@ func init() {
 				"meta.has_more",
 				"meta.credits_used",
 				"meta.credits_remaining",
+				"meta.result_limit",
+				"meta.result_truncated",
 			},
 			Filters: map[string]SchemaField{},
 		},
@@ -497,6 +521,10 @@ func init() {
 				"total_duration":                  {Type: "integer", Description: "The number of days it took from `start_date` to `end_date`."},
 				"type":                            {Type: "string", Description: "The type of permit."},
 			},
+			MetaFields: map[string]SchemaField{
+				"result_limit":     {Type: "integer", Description: "Present only for a free API key, when the free plan's result limit stopped the result and more records match: the plan's record limit. has_more is false wherever this key appears, and stderr carries the upgrade link. A paid plan has no result limit."},
+				"result_truncated": {Type: "boolean", Description: "Present only with result_limit, and always true: more records match than the free plan returns."},
+			},
 			FieldIndex: []string{
 				"data[].address",
 				"data[].approval_duration",
@@ -537,6 +565,8 @@ func init() {
 				"meta.has_more",
 				"meta.credits_used",
 				"meta.credits_remaining",
+				"meta.result_limit",
+				"meta.result_truncated",
 			},
 			Filters: map[string]SchemaField{},
 		},
@@ -579,6 +609,10 @@ func init() {
 				"total_job_value":           {Type: "integer", Description: "GLOBAL (lifetime, NOT filtered by search parameters): Sum of job values across all permits, in cents (divide by 100 for dollars)", Unit: "cents"},
 				"website":                   {Type: "string", Description: "Contractor website URL"},
 			},
+			MetaFields: map[string]SchemaField{
+				"result_limit":     {Type: "integer", Description: "Present only for a free API key, when the free plan's result limit stopped the result and more records match: the plan's record limit. has_more is false wherever this key appears, and stderr carries the upgrade link. A paid plan has no result limit."},
+				"result_truncated": {Type: "boolean", Description: "Present only with result_limit, and always true: more records match than the free plan returns."},
+			},
 			FieldIndex: []string{
 				"data[].address",
 				"data[].avg_construction_duration",
@@ -618,6 +652,8 @@ func init() {
 				"meta.has_more",
 				"meta.credits_used",
 				"meta.credits_remaining",
+				"meta.result_limit",
+				"meta.result_truncated",
 			},
 			Filters: map[string]SchemaField{
 				"--contractor-classification":          {Type: "string[]", Description: "Contractor classification, AND logic, prefix with - to exclude. Valid values: concrete_and_paving, demolition_and_excavation, electrical, fencing_and_glazing, framing_and_carpentry, general_building_contractor, general_engineering_contractor, hvac, landscaping_and_outdoor_work, other, plumbing, roofing, specialty_trades"},
@@ -723,6 +759,10 @@ func init() {
 				"tag":                       {Type: "string", Description: "Permit tag filter applied to the metrics"},
 				"total_job_value":           {Type: "integer", Description: "Sum of job values across matching permits in this month, in cents (divide by 100 for dollars)", Unit: "cents"},
 			},
+			MetaFields: map[string]SchemaField{
+				"result_limit":     {Type: "integer", Description: "Present only for a free API key, when the free plan's result limit stopped the result and more records match: the plan's record limit. has_more is false wherever this key appears, and stderr carries the upgrade link. A paid plan has no result limit."},
+				"result_truncated": {Type: "boolean", Description: "Present only with result_limit, and always true: more records match than the free plan returns."},
+			},
 			FieldIndex: []string{
 				"data[].avg_approval_duration",
 				"data[].avg_construction_duration",
@@ -738,6 +778,8 @@ func init() {
 				"meta.has_more",
 				"meta.credits_used",
 				"meta.credits_remaining",
+				"meta.result_limit",
+				"meta.result_truncated",
 			},
 			Filters: map[string]SchemaField{
 				"--metric-from":   {Type: "date", Description: "Start date in YYYY-MM-DD format"},
@@ -876,6 +918,10 @@ func init() {
 				"zoning_new":          {Type: "string", Description: "The new zoning designation."},
 				"zoning_previous":     {Type: "string", Description: "The previous zoning designation."},
 			},
+			MetaFields: map[string]SchemaField{
+				"result_limit":     {Type: "integer", Description: "Present only for a free API key, when the free plan's result limit stopped the result and more records match: the plan's record limit. has_more is false wherever this key appears, and stderr carries the upgrade link. A paid plan has no result limit."},
+				"result_truncated": {Type: "boolean", Description: "Present only with result_limit, and always true: more records match than the free plan returns."},
+			},
 			FieldIndex: []string{
 				"data[].address_id",
 				"data[].allowed_uses",
@@ -909,6 +955,8 @@ func init() {
 				"meta.has_more",
 				"meta.credits_used",
 				"meta.credits_remaining",
+				"meta.result_limit",
+				"meta.result_truncated",
 			},
 			Filters: map[string]SchemaField{
 				"--asset-class":       {Type: "string[]", Description: "Asset class, repeat or comma-separate with no space after the comma. Lowercase snake_case: commercial, detached_housing, land, mixed_use, multifamily, specialized_housing"},
@@ -999,6 +1047,10 @@ func init() {
 				"tag":                       {Type: "string", Description: "Permit tag filter applied to the metrics"},
 				"total_job_value":           {Type: "integer", Description: "Sum of job values across matching permits in this month, in cents (divide by 100 for dollars)", Unit: "cents"},
 			},
+			MetaFields: map[string]SchemaField{
+				"result_limit":     {Type: "integer", Description: "Present only for a free API key, when the free plan's result limit stopped the result and more records match: the plan's record limit. has_more is false wherever this key appears, and stderr carries the upgrade link. A paid plan has no result limit."},
+				"result_truncated": {Type: "boolean", Description: "Present only with result_limit, and always true: more records match than the free plan returns."},
+			},
 			FieldIndex: []string{
 				"data[].avg_approval_duration",
 				"data[].avg_construction_duration",
@@ -1014,6 +1066,8 @@ func init() {
 				"meta.has_more",
 				"meta.credits_used",
 				"meta.credits_remaining",
+				"meta.result_limit",
+				"meta.result_truncated",
 			},
 			Filters: map[string]SchemaField{
 				"--metric-from":   {Type: "date", Description: "Start date in YYYY-MM-DD format"},
@@ -1173,6 +1227,10 @@ func init() {
 				"total_duration":                  {Type: "integer", Description: "Days from filing to final inspection", Unit: "days"},
 				"type":                            {Type: "string", Description: "Permit type classification (e.g., building, electrical, plumbing)"},
 			},
+			MetaFields: map[string]SchemaField{
+				"result_limit":     {Type: "integer", Description: "Present only for a free API key, when the free plan's result limit stopped the result and more records match: the plan's record limit. has_more is false wherever this key appears, and stderr carries the upgrade link. A paid plan has no result limit."},
+				"result_truncated": {Type: "boolean", Description: "Present only with result_limit, and always true: more records match than the free plan returns."},
+			},
 			FieldIndex: []string{
 				"data[].address",
 				"data[].approval_duration",
@@ -1213,6 +1271,8 @@ func init() {
 				"meta.has_more",
 				"meta.credits_used",
 				"meta.credits_remaining",
+				"meta.result_limit",
+				"meta.result_truncated",
 			},
 			Filters: map[string]SchemaField{
 				"--contractor-classification":          {Type: "string[]", Description: "Contractor classification, AND logic, prefix with - to exclude. Valid values: concrete_and_paving, demolition_and_excavation, electrical, fencing_and_glazing, framing_and_carpentry, general_building_contractor, general_engineering_contractor, hvac, landscaping_and_outdoor_work, other, plumbing, roofing, specialty_trades"},
@@ -1399,6 +1459,8 @@ func init() {
 				"zip_code_ext":                       {Type: "string", Description: "ZIP+4 extension of the address."},
 			},
 			MetaFields: map[string]SchemaField{
+				"result_limit":                                   {Type: "integer", Description: "Present only for a free API key, when the free plan's result limit stopped the result and more records match: the plan's record limit. has_more is false wherever this key appears, and stderr carries the upgrade link. A paid plan has no result limit."},
+				"result_truncated":                               {Type: "boolean", Description: "Present only with result_limit, and always true: more records match than the free plan returns."},
 				"trust_summaries[].expected_miss_rate":           {Type: "number", Description: "Estimated share of true matches absent from arrived data due to ingestion lag."},
 				"trust_summaries[].row_weighted_unresolved_rate": {Type: "number", Description: "Row-weighted mean unresolved_rate across the page."},
 				"trust_summaries[].rows_flagged":                 {Type: "integer", Description: "Number of rows on the page carrying a trust flag."},
@@ -1454,6 +1516,8 @@ func init() {
 				"meta.has_more",
 				"meta.credits_used",
 				"meta.credits_remaining",
+				"meta.result_limit",
+				"meta.result_truncated",
 				"meta.trust_summaries[].expected_miss_rate",
 				"meta.trust_summaries[].row_weighted_unresolved_rate",
 				"meta.trust_summaries[].rows_flagged",

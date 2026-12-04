@@ -269,7 +269,7 @@ func runContractorsPermits(cmd *cobra.Command, args []string) error {
 		return &exitError{code: 1}
 	}
 
-	output.PrintPaginated(cmd.OutOrStdout(), result)
+	output.PrintPaginated(cmd.OutOrStdout(), cmd.ErrOrStderr(), result)
 	return nil
 }
 
@@ -336,7 +336,7 @@ func runContractorsEmployees(cmd *cobra.Command, args []string) error {
 		return &exitError{code: 1}
 	}
 
-	output.PrintPaginated(cmd.OutOrStdout(), result)
+	output.PrintPaginated(cmd.OutOrStdout(), cmd.ErrOrStderr(), result)
 	return nil
 }
 
@@ -447,7 +447,7 @@ func runContractorsMetrics(cmd *cobra.Command, args []string) error {
 		return &exitError{code: 1}
 	}
 
-	output.PrintPaginated(cmd.OutOrStdout(), result)
+	output.PrintPaginated(cmd.OutOrStdout(), cmd.ErrOrStderr(), result)
 	return nil
 }
 

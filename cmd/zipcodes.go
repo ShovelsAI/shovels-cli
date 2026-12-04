@@ -128,7 +128,7 @@ func runZipcodesSearch(cmd *cobra.Command, args []string) error {
 		return handleAPIError(err)
 	}
 
-	output.PrintPaginated(cmd.OutOrStdout(), result)
+	output.PrintPaginated(cmd.OutOrStdout(), cmd.ErrOrStderr(), result)
 	return nil
 }
 

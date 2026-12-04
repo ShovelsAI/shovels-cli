@@ -901,3 +901,54 @@ func TestPaginateTruncatedItemsStillReportEveryFetchedPageSummary(t *testing.T) 
 		t.Errorf("expected both fetched pages to contribute a summary, got %v", result.TrustSummaries)
 	}
 }
+
+// --- free plan result limit tests ---
+
+// TestPaginateReportsFreeResultLimit checks how a final page with the free
+// plan's headers sets HasMore and ResultLimit for a 10-record free limit,
+// on a cursor-paginated endpoint and on a capped one.
+func TestPaginateReportsFreeResultLimit(t *testing.T) {
+	tests := []struct {
+		name            string
+		limit           int
+		serverCap       int
+		served          int
+		truncatedHeader string
+		wantHasMore     bool
+		wantResultLimit int
+	}{
+		{name: "limit cuts the result", limit: 50, served: 10, truncatedHeader: "true", wantHasMore: false, wantResultLimit: 10},
+		{name: "limit equals --limit", limit: 10, served: 10, truncatedHeader: "true", wantHasMore: false, wantResultLimit: 10},
+		{name: "--limit below the limit", limit: 5, served: 5, truncatedHeader: "true", wantHasMore: true, wantResultLimit: 0},
+		{name: "every match served", limit: 50, served: 7, truncatedHeader: "", wantHasMore: false, wantResultLimit: 0},
+		{name: "capped search below the limit", limit: 2, serverCap: 15, served: 10, truncatedHeader: "true", wantHasMore: false, wantResultLimit: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				items := make([]string, tt.served)
+				for i := range items {
+					items[i] = fmt.Sprintf(`{"id":%d}`, i)
+				}
+				w.Header().Set("X-Result-Limit", "10")
+				if tt.truncatedHeader != "" {
+					w.Header().Set("X-Result-Truncated", tt.truncatedHeader)
+				}
+				fmt.Fprintf(w, `{"items":[%s],"next_cursor":null}`, strings.Join(items, ","))
+			}))
+			defer srv.Close()
+			c := New(Options{APIKey: "test-key", BaseURL: srv.URL, Timeout: 5 * time.Second})
+
+			result, err := c.Paginate(context.Background(), "/test", nil, LimitConfig{Limit: tt.limit, ServerCap: tt.serverCap})
+
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			got := [2]any{result.HasMore, result.ResultLimit}
+			want := [2]any{tt.wantHasMore, tt.wantResultLimit}
+			if got != want {
+				t.Errorf("expected (has_more, result_limit)=%v, got %v", want, got)
+			}
+		})
+	}
+}

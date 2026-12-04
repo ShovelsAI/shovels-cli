@@ -2,10 +2,15 @@ package output
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 
 	"github.com/shovels-ai/shovels-cli/internal/client"
 )
+
+// upgradeURL is the subscription page that the API's 402 responses give as
+// upgrade_url.
+const upgradeURL = "https://app.shovels.ai/account?tab=subscription"
 
 // PrintPaginated writes a JSON envelope for a paginated result. The data
 // field contains the items array, and meta includes count, has_more, and
@@ -22,7 +27,11 @@ import (
 // carries it too. A reader never sees the key beside a live continuation: a
 // capped endpoint returns no cursor, so has_more is false wherever the key
 // appears.
-func PrintPaginated(w io.Writer, result *client.PaginatedResult) {
+//
+// meta.result_limit and meta.result_truncated mark a result that the free
+// plan's record limit cut. The upgrade notice goes to stderr, so stdout stays
+// one JSON document.
+func PrintPaginated(stdout, stderr io.Writer, result *client.PaginatedResult) {
 	meta := map[string]any{
 		"count":    len(result.Items),
 		"has_more": result.HasMore,
@@ -42,14 +51,22 @@ func PrintPaginated(w io.Writer, result *client.PaginatedResult) {
 	if result.ServerCap > 0 {
 		meta["server_capped"] = result.ServerCap
 	}
+	if result.ResultLimit > 0 {
+		meta["result_limit"] = result.ResultLimit
+		meta["result_truncated"] = true
+	}
 
 	env := Envelope{
 		Data: result.Items,
 		Meta: meta,
 	}
-	enc := json.NewEncoder(w)
+	enc := json.NewEncoder(stdout)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(env)
+
+	if result.ResultLimit > 0 {
+		fmt.Fprintf(stderr, "The free plan returns the first %d records of a result, and more records match. Upgrade to get every record: %s\n", result.ResultLimit, upgradeURL)
+	}
 }
 
 // PrintBatch writes a JSON envelope for non-paginated batch responses. The

@@ -57,6 +57,12 @@ const serverCapMetaKey = "server_capped"
 // the pagination loop an agent must not plan.
 const serverCapDescription = "The endpoint's fixed ceiling: it returns at most %d records for one query and exposes no continuation cursor, so has_more is false wherever this key appears. --limit lowers the count below the ceiling and no value raises it; narrow --query to reach the matches it leaves out."
 
+// resultLimitDescription and resultTruncatedDescription document the meta keys
+// that output.PrintPaginated adds when the free plan's result limit stops a
+// result.
+const resultLimitDescription = "Present only for a free API key, when the free plan's result limit stopped the result and more records match: the plan's record limit. has_more is false wherever this key appears, and stderr carries the upgrade link. A paid plan has no result limit."
+const resultTruncatedDescription = "Present only with result_limit, and always true: more records match than the free plan returns."
+
 // schemaField mirrors cmd.SchemaField for code generation.
 type schemaField struct {
 	Type        string `json:"type"`
@@ -86,6 +92,11 @@ type commandDef struct {
 	Endpoint       string // API endpoint path
 	FiltersFrom    string // source for filters: "search", "metrics_prop", "metrics_noprop", "get", "none"
 	CreditExempt   bool   // paginated endpoint omits credit metadata
+
+	// NoResultLimit marks a cursor-paginated command whose result the free
+	// plan's result limit never cuts. The API charges no credits for the
+	// endpoint, or the command's query matches at most 1 record.
+	NoResultLimit bool
 
 	// ExpandPaths names response fields whose object children are documented
 	// individually as dotted child paths. Expansion is opt-in per command:
@@ -129,28 +140,28 @@ var allCommands = []commandDef{
 	{Command: "contractors get", ResponseSchema: "ContractorsRead", Endpoint: "/contractors", FiltersFrom: "get"},
 	{Command: "contractors permits", ResponseSchema: "PermitsRead", Endpoint: "/contractors/{id}/permits", FiltersFrom: "none"},
 	{Command: "contractors employees", ResponseSchema: "Employees", Endpoint: "/contractors/{id}/employees", FiltersFrom: "none"},
-	{Command: "contractors metrics", ResponseSchema: "ContractorsMetricsMonthlyRead", Endpoint: "/contractors/{id}/metrics", FiltersFrom: "contractor_metrics", CreditExempt: true},
+	{Command: "contractors metrics", ResponseSchema: "ContractorsMetricsMonthlyRead", Endpoint: "/contractors/{id}/metrics", FiltersFrom: "contractor_metrics", CreditExempt: true, NoResultLimit: true},
 	{Command: "cities search", ResponseSchema: "GeoEntitiesRead", Endpoint: "/cities/search", FiltersFrom: "geo_search"},
-	{Command: "cities metrics current", ResponseSchema: "CitiesMetricsCurrentRead", Endpoint: "/cities/{geo_id}/metrics/current", FiltersFrom: "metrics_prop"},
+	{Command: "cities metrics current", ResponseSchema: "CitiesMetricsCurrentRead", Endpoint: "/cities/{geo_id}/metrics/current", FiltersFrom: "metrics_prop", NoResultLimit: true},
 	{Command: "cities metrics monthly", ResponseSchema: "CitiesMetricsMonthlyRead", Endpoint: "/cities/{geo_id}/metrics/monthly", FiltersFrom: "metrics_prop_monthly"},
 	{Command: "counties search", ResponseSchema: "GeoEntitiesRead", Endpoint: "/counties/search", FiltersFrom: "geo_search"},
-	{Command: "counties metrics current", ResponseSchema: "CountiesMetricsCurrentRead", Endpoint: "/counties/{geo_id}/metrics/current", FiltersFrom: "metrics_prop"},
+	{Command: "counties metrics current", ResponseSchema: "CountiesMetricsCurrentRead", Endpoint: "/counties/{geo_id}/metrics/current", FiltersFrom: "metrics_prop", NoResultLimit: true},
 	{Command: "counties metrics monthly", ResponseSchema: "CountiesMetricsMonthlyRead", Endpoint: "/counties/{geo_id}/metrics/monthly", FiltersFrom: "metrics_prop_monthly"},
 	{Command: "jurisdictions search", ResponseSchema: "GeoEntitiesRead", Endpoint: "/jurisdictions/search", FiltersFrom: "geo_search"},
-	{Command: "jurisdictions metrics current", ResponseSchema: "JurisdictionsMetricsCurrentRead", Endpoint: "/jurisdictions/{geo_id}/metrics/current", FiltersFrom: "metrics_prop"},
+	{Command: "jurisdictions metrics current", ResponseSchema: "JurisdictionsMetricsCurrentRead", Endpoint: "/jurisdictions/{geo_id}/metrics/current", FiltersFrom: "metrics_prop", NoResultLimit: true},
 	{Command: "jurisdictions metrics monthly", ResponseSchema: "JurisdictionsMetricsMonthlyRead", Endpoint: "/jurisdictions/{geo_id}/metrics/monthly", FiltersFrom: "metrics_prop_monthly"},
 	{Command: "addresses search", ResponseSchema: "api__app__models__geo__AddressesRead", Endpoint: "/addresses/search", FiltersFrom: "geo_search"},
-	{Command: "addresses metrics current", ResponseSchema: "AddressesMetricsCurrentRead", Endpoint: "/addresses/{geo_id}/metrics/current", FiltersFrom: "metrics_noprop"},
+	{Command: "addresses metrics current", ResponseSchema: "AddressesMetricsCurrentRead", Endpoint: "/addresses/{geo_id}/metrics/current", FiltersFrom: "metrics_noprop", NoResultLimit: true},
 	{Command: "addresses metrics monthly", ResponseSchema: "AddressesMetricsMonthlyRead", Endpoint: "/addresses/{geo_id}/metrics/monthly", FiltersFrom: "metrics_noprop_monthly"},
 	{Command: "addresses residents", ResponseSchema: "ResidentsRead", Endpoint: "/addresses/{geo_id}/residents", FiltersFrom: "none"},
-	{Command: "zipcodes search", ResponseSchema: "Zipcodes", Endpoint: "/zipcodes/search", FiltersFrom: "geo_search"},
-	{Command: "states search", ResponseSchema: "States", Endpoint: "/states/search", FiltersFrom: "geo_search"},
+	{Command: "zipcodes search", ResponseSchema: "Zipcodes", Endpoint: "/zipcodes/search", FiltersFrom: "geo_search", NoResultLimit: true},
+	{Command: "states search", ResponseSchema: "States", Endpoint: "/states/search", FiltersFrom: "geo_search", NoResultLimit: true},
 	{Command: "cities coverage", ResponseSchema: "CoverageItem", Endpoint: "/meta/coverage", FiltersFrom: "coverage"},
 	{Command: "counties coverage", ResponseSchema: "CoverageItem", Endpoint: "/meta/coverage", FiltersFrom: "coverage"},
 	{Command: "jurisdictions coverage", ResponseSchema: "CoverageItem", Endpoint: "/meta/coverage", FiltersFrom: "coverage"},
 	{Command: "states coverage", ResponseSchema: "CoverageItem", Endpoint: "/meta/coverage", FiltersFrom: "coverage"},
 	{Command: "zipcodes coverage", ResponseSchema: "CoverageItem", Endpoint: "/meta/coverage", FiltersFrom: "coverage"},
-	{Command: "tags list", ResponseSchema: "Tags", Endpoint: "/list/tags", FiltersFrom: "none"},
+	{Command: "tags list", ResponseSchema: "Tags", Endpoint: "/list/tags", FiltersFrom: "none", NoResultLimit: true},
 }
 
 func main() {
@@ -377,8 +388,9 @@ func expandNested(components map[string]any, def commandDef, fields map[string]s
 }
 
 // buildMetaFields documents the meta envelope entries the command adds beyond
-// count, has_more, and credits: the elements of each array it collects, and the
-// ceiling disclosure of a command whose record caps its endpoint. Commands that
+// count, has_more, and credits: the elements of each array it collects, the
+// ceiling disclosure of a command whose record caps its endpoint, and the free
+// plan's result limit of a cursor-paginated command that costs credits. Commands that
 // add none get a nil map, which the schema output omits entirely.
 func buildMetaFields(components map[string]any, def commandDef) (map[string]schemaField, error) {
 	meta := make(map[string]schemaField)
@@ -396,11 +408,16 @@ func buildMetaFields(components map[string]any, def commandDef) (map[string]sche
 		}
 	}
 
-	if record, ok := contract.Lookup(def.Command); ok && record.Mode == contract.ModeServerCapped {
+	record, ok := contract.Lookup(def.Command)
+	if ok && record.Mode == contract.ModeServerCapped {
 		meta[serverCapMetaKey] = schemaField{
 			Type:        "integer",
 			Description: fmt.Sprintf(serverCapDescription, record.Cap),
 		}
+	}
+	if ok && record.Mode == contract.ModeCursor && !def.NoResultLimit {
+		meta["result_limit"] = schemaField{Type: "integer", Description: resultLimitDescription}
+		meta["result_truncated"] = schemaField{Type: "boolean", Description: resultTruncatedDescription}
 	}
 
 	if len(meta) == 0 {

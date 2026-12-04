@@ -912,13 +912,17 @@ var propertiesTrustChildren = []string{
 	"trust.flags",
 }
 
+// freeLimitMetaKeys are the meta entries a cursor-paginated command that costs
+// credits documents for the free plan's result limit.
+var freeLimitMetaKeys = map[string]bool{"result_limit": true, "result_truncated": true}
+
 // TestNestedExpansionAndMetaArraysAreOptIn verifies the generator's nested
 // expansion and meta envelope arrays reach only the commands that ask for them:
 // every other command carries a flat response_fields map, a field index whose
 // entries stay one level under data[], and no meta entry beyond the endpoint
-// ceiling. The ceiling is the one entry a command earns without asking, so
-// TestEverySchemaDisclosesTheCapItsRecordCarries is what holds it to the
-// contract records.
+// ceiling and the free plan's result limit. Those are the entries a command
+// earns without asking, so TestEverySchemaDisclosesTheCapItsRecordCarries is
+// what holds the ceiling to the contract records.
 func TestNestedExpansionAndMetaArraysAreOptIn(t *testing.T) {
 	for _, cmd := range SchemaCommands() {
 		if nestedExpansionCommands[cmd] {
@@ -931,7 +935,7 @@ func TestNestedExpansionAndMetaArraysAreOptIn(t *testing.T) {
 			}
 		}
 		for name := range s.MetaFields {
-			if name != schemaCapMetaKey {
+			if name != schemaCapMetaKey && !freeLimitMetaKeys[name] {
 				t.Errorf("schema for %q documents meta field %q; meta arrays are opt-in", cmd, name)
 			}
 		}
@@ -1079,8 +1083,8 @@ func TestPropertiesSearchMetaFieldsDocumentTrustSummaries(t *testing.T) {
 		}
 	}
 
-	if len(s.MetaFields) != len(want) {
-		t.Errorf("properties search has %d meta_fields, want the %d TrustSummary children",
+	if len(s.MetaFields) != len(want)+len(freeLimitMetaKeys) {
+		t.Errorf("properties search has %d meta_fields, want the %d TrustSummary children and the free limit keys",
 			len(s.MetaFields), len(want))
 	}
 }

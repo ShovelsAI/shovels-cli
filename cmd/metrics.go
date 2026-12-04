@@ -151,7 +151,7 @@ func runMetricsCurrent(cfg metricsConfig) func(*cobra.Command, []string) error {
 			return handleAPIError(err)
 		}
 
-		output.PrintPaginated(cmd.OutOrStdout(), result)
+		output.PrintPaginated(cmd.OutOrStdout(), cmd.ErrOrStderr(), result)
 		return nil
 	}
 }
@@ -239,7 +239,7 @@ func runMetricsMonthly(cfg metricsConfig) func(*cobra.Command, []string) error {
 			return handleAPIError(err)
 		}
 
-		output.PrintPaginated(cmd.OutOrStdout(), result)
+		output.PrintPaginated(cmd.OutOrStdout(), cmd.ErrOrStderr(), result)
 		return nil
 	}
 }

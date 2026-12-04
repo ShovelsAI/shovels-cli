@@ -835,7 +835,8 @@ func TestSchemaPropertiesTrustExpansionStopsAtDepthOne(t *testing.T) {
 
 // TestSchemaPropertiesSearchMetaFieldsDocumentTrustSummaries verifies the
 // search schema documents every TrustSummary child under the trust_summaries[]
-// naming and indexes each one under meta, and documents nothing else there.
+// naming and indexes each one under meta. Apart from the free plan's 2 result
+// limit keys, it documents nothing else there.
 func TestSchemaPropertiesSearchMetaFieldsDocumentTrustSummaries(t *testing.T) {
 	out := parseSchema(t, mustSchema(t, nil, "properties", "search"))
 
@@ -857,8 +858,8 @@ func TestSchemaPropertiesSearchMetaFieldsDocumentTrustSummaries(t *testing.T) {
 		}
 	}
 
-	if len(out.MetaFields) != len(propertiesTrustSummaryFields) {
-		t.Errorf("meta_fields has %d entries, want the %d TrustSummary children: %v",
+	if want := len(propertiesTrustSummaryFields) + len(freeLimitMetaKeys); len(out.MetaFields) != want {
+		t.Errorf("meta_fields has %d entries, want the %d TrustSummary children and the free limit keys: %v",
 			len(out.MetaFields), len(propertiesTrustSummaryFields), out.MetaFields)
 	}
 }
@@ -870,9 +871,7 @@ func TestSchemaPropertiesSearchMetaFieldsDocumentTrustSummaries(t *testing.T) {
 func TestSchemaMetaFieldsOmittedWhenCommandAddsNone(t *testing.T) {
 	commands := [][]string{
 		{"properties", "get"},
-		{"permits", "search"},
 		{"permits", "get"},
-		{"decisions", "search"},
 		{"contractors", "get"},
 		{"cities", "coverage"},
 		{"tags", "list"},
@@ -965,9 +964,10 @@ func TestSchemaPropertiesMoneyFieldsUseCents(t *testing.T) {
 // TestSchemaNestedExpansionIsOptIn verifies nested expansion and meta envelope
 // arrays reach only the commands that ask for them: every other command's
 // --schema prints a flat response_fields map, a field index whose entries stay
-// one level under data[], and no meta entry beyond the endpoint ceiling. The
-// ceiling is the one entry a command earns without asking, and
-// TestSchemaCappedSearchDocumentsTheCapAndTheMissingCursor is what reads it.
+// one level under data[], and no meta entry beyond the endpoint ceiling and the
+// free plan's result limit. Those are the entries a command earns without
+// asking. TestSchemaCappedSearchDocumentsTheCapAndTheMissingCursor reads the
+// ceiling, and TestSchemaDocumentsFreeResultLimit reads the result limit.
 func TestSchemaNestedExpansionIsOptIn(t *testing.T) {
 	expanded := map[string]bool{"properties search": true, "properties get": true}
 
@@ -981,7 +981,7 @@ func TestSchemaNestedExpansionIsOptIn(t *testing.T) {
 
 			out := parseSchema(t, stdout)
 			for name := range out.MetaFields {
-				if name != schemaCapMetaKey {
+				if name != schemaCapMetaKey && !freeLimitMetaKeys[name] {
 					t.Errorf("meta field %q appeared on %q, which never opted in", name, path)
 				}
 			}
