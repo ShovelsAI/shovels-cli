@@ -56,25 +56,28 @@ type CLIResult struct {
 }
 
 // runCLI executes the shovels binary with the given arguments and returns
-// stdout, stderr, and exit code separately. Environment variables from the
-// current process are inherited; additional env vars can be prepended.
+// stdout, stderr, and exit code separately, as runCLIWithEnv does.
 func runCLI(t *testing.T, args ...string) CLIResult {
 	t.Helper()
 	return runCLIWithEnv(t, nil, args...)
 }
 
 // runCLIWithEnv executes the shovels binary with extra environment variables.
-// Each entry in env should be "KEY=VALUE". These are appended to os.Environ().
+// Each entry in env should be "KEY=VALUE". These are appended to os.Environ(),
+// after a HOME and an XDG_CONFIG_HOME in an empty temporary directory and an
+// empty SHOVELS_API_KEY, so the developer's own config file and key never reach
+// the binary. An entry in env for any of these wins, because exec uses the last
+// value of a repeated key.
 func runCLIWithEnv(t *testing.T, env []string, args ...string) CLIResult {
 	t.Helper()
 
+	home := t.TempDir()
 	cmd := exec.Command(binaryPath, args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	if env != nil {
-		cmd.Env = append(os.Environ(), env...)
-	}
+	cmd.Env = append(os.Environ(), "HOME="+home, "XDG_CONFIG_HOME="+filepath.Join(home, ".config"), "SHOVELS_API_KEY=")
+	cmd.Env = append(cmd.Env, env...)
 
 	err := cmd.Run()
 	exitCode := 0
