@@ -35,6 +35,8 @@ Available subcommands:
   metrics    Get monthly performance metrics for a specific contractor
 
 Every response is a JSON envelope: {"data": ..., "meta": {...}}`,
+	Args: groupArgs,
+	RunE: printGroupHelp,
 }
 
 var contractorsSearchCmd = &cobra.Command{

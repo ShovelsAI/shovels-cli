@@ -17,6 +17,8 @@ var configCmd = &cobra.Command{
 Available subcommands:
   set    Save a configuration key (api-key, base-url) to the config file
   show   Display the resolved configuration as JSON (API key is masked)`,
+	Args: groupArgs,
+	RunE: printGroupHelp,
 }
 
 var configShowCmd = &cobra.Command{
