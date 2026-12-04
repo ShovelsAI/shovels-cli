@@ -10,9 +10,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// runnableCommands returns every runnable command reachable from root, except
-// the group commands. A group command runs only to print its help or to reject
-// an unknown subcommand, so it carries no contract.
+// runnableCommands returns every runnable command reachable from root.
 //
 // help and the completion leaves are registered lazily during Execute, so the
 // walk forces both first — without that, five real user-facing commands would
@@ -26,7 +24,7 @@ func runnableCommands(root *cobra.Command) []*cobra.Command {
 	var found []*cobra.Command
 	var walk func(*cobra.Command)
 	walk = func(c *cobra.Command) {
-		if c.Runnable() && !c.HasSubCommands() && c.Name() != cobra.ShellCompRequestCmd {
+		if c.Runnable() && c.Name() != cobra.ShellCompRequestCmd {
 			found = append(found, c)
 		}
 		for _, sub := range c.Commands() {
@@ -80,15 +78,13 @@ func TestEveryRunnableCommandHasAValidContractRecord(t *testing.T) {
 
 // --- Edge cases ---
 
-// TestGroupCommandsCarryNoContractRecord forbids a record for a group command,
-// which honors no flag of its own.
-func TestGroupCommandsCarryNoContractRecord(t *testing.T) {
-	var groups []string
+func TestNonRunnableParentsCarryNoContractRecord(t *testing.T) {
+	var parents []string
 	var walk func(*cobra.Command)
 	walk = func(c *cobra.Command) {
-		if c.HasSubCommands() && c.Parent() != nil {
+		if !c.Runnable() && c.Parent() != nil {
 			if _, ok := contract.Lookup(contractPath(c)); ok {
-				groups = append(groups, contractPath(c))
+				parents = append(parents, contractPath(c))
 			}
 		}
 		for _, sub := range c.Commands() {
@@ -97,8 +93,8 @@ func TestGroupCommandsCarryNoContractRecord(t *testing.T) {
 	}
 	walk(rootCmd)
 
-	if len(groups) > 0 {
-		t.Errorf("group commands carry no contract; found records for %v", groups)
+	if len(parents) > 0 {
+		t.Errorf("parents carry no contract; found records for %v", parents)
 	}
 }
 

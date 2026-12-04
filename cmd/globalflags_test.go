@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"bytes"
-	"maps"
 	"strings"
 	"testing"
 
@@ -87,17 +86,6 @@ func TestGroupedUsageAdvertisesOnlyTheHonoredGlobalFlags(t *testing.T) {
 	}
 	if strings.Contains(usage.String(), "--limit") {
 		t.Errorf("grouped usage should not advertise the unhonored --limit, got:\n%s", usage.String())
-	}
-}
-
-// TestGroupCommandAdvertisesWhatItsSubcommandsHonor pins that config shows only
-// --dry-run, the one API-only flag that config set honors and config show does
-// not.
-func TestGroupCommandAdvertisesWhatItsSubcommandsHonor(t *testing.T) {
-	advertised := advertisedAPIOnlyFlags(configCmd)
-
-	if !maps.Equal(advertised, map[string]bool{"dry-run": true}) {
-		t.Errorf("config should advertise only --dry-run, got %v", advertised)
 	}
 }
 

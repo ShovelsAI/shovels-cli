@@ -30,8 +30,6 @@ Available subcommands:
   get      Retrieve one or more permits by their exact permit ID
 
 Every response is a JSON envelope: {"data": [...], "meta": {...}}`,
-	Args: groupArgs,
-	RunE: runGroup,
 }
 
 var permitsSearchCmd = &cobra.Command{
