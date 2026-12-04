@@ -23,10 +23,10 @@ func init() {
 		runnableUsageLine, "Usage:{{if and .Runnable (not .HasSubCommands)}}", 1))
 }
 
-// checksNames reports whether the Args check of cmd is the name check below:
-// cmd is a group command.
+// checksNames reports whether the Args check of cmd is one of the name checks
+// below: a group command or cobra's help command.
 func checksNames(cmd *cobra.Command) bool {
-	return cmd.HasParent() && cmd.HasSubCommands()
+	return cmd.HasParent() && (cmd.HasSubCommands() || cmd.Name() == "help")
 }
 
 // printGroupHelp is the run function of every group command.
@@ -37,6 +37,12 @@ func printGroupHelp(cmd *cobra.Command, _ []string) error {
 // groupArgs is the Args check of every group command.
 func groupArgs(cmd *cobra.Command, args []string) error {
 	return checkNames(cmd, commandNames(cmd, args))
+}
+
+// helpTopicArgs is the Args check of cobra's help command, which prints
+// "Unknown help topic" and exits 0 for a topic that names no command.
+func helpTopicArgs(cmd *cobra.Command, args []string) error {
+	return checkNames(cmd.Root(), commandNames(cmd, args))
 }
 
 // commandNames returns the arguments that cobra reads as command names: those
@@ -55,14 +61,17 @@ func commandNames(cmd *cobra.Command, args []string) []string {
 }
 
 // checkNames follows names from parent down the command tree and returns the
-// unknown-command error of a group, with its valid subcommands, for the first
-// name that is no command. In "<group> help <path>" the check follows path
-// from the group.
+// unknown-command error for the first name that is no command. On root it is
+// cobra's own error. Below root it is the error of the group, with its valid
+// subcommands. In "<group> help <path>" the check follows path from the group.
 func checkNames(parent *cobra.Command, names []string) error {
-	if len(names) > 0 && names[0] == "help" {
+	if parent.HasParent() && len(names) > 0 && names[0] == "help" {
 		names = names[1:]
 	}
-	target, rest, _ := parent.Find(names)
+	target, rest, err := parent.Find(names)
+	if err != nil {
+		return err
+	}
 	if len(rest) == 0 || !target.HasSubCommands() {
 		return nil
 	}
@@ -81,13 +90,16 @@ func checkNames(parent *cobra.Command, names []string) error {
 }
 
 // initBuiltinCommands creates cobra's help and completion commands and gives
-// the completion command the checks above. Cobra creates both only when it
-// executes, and it keeps a command that already exists.
+// them the checks above. Cobra creates both only when it executes, and it
+// keeps a command that already exists.
 func initBuiltinCommands(root *cobra.Command) {
 	root.InitDefaultHelpCmd()
 	root.InitDefaultCompletionCmd()
 	for _, sub := range root.Commands() {
-		if sub.Name() == "completion" {
+		switch sub.Name() {
+		case "help":
+			sub.Args = helpTopicArgs
+		case "completion":
 			sub.Args = groupArgs
 			sub.RunE = printGroupHelp
 		}
