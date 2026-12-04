@@ -27,6 +27,8 @@ Available subcommands:
 Every response is a JSON envelope: {"data": [...], "meta": {...}}
 get is the exception. Its data is one county object: {"data": {...}, "meta": {}}
   shovels counties get -- "$GEO" | jq -r '.data.name'`,
+	Args: groupArgs,
+	RunE: runGroup,
 }
 
 var countiesCoverageCmd = newCoverageCmd("county",
@@ -162,6 +164,8 @@ Resolve a county geo_id first:
 
 ` + metricsCoverageTip + `
     shovels counties coverage "$GEO" --coverage-from 2024-01-01 --coverage-to 2024-12-31`,
+	Args: groupArgs,
+	RunE: runGroup,
 }
 
 var countiesMetricsCurrentCmd = &cobra.Command{
