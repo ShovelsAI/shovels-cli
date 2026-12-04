@@ -26,6 +26,10 @@ func TestGroupCommandRejectsAnUnknownName(t *testing.T) {
 		{[]string{"cities", "-", "serch"}, unknownSerchInCities},
 		{[]string{"cities", "help", "serch"}, unknownSerchInCities},
 		{[]string{"cities", "help", "metrics", "currnt"}, `{"error":"unknown command \"currnt\" for \"shovels cities metrics\"; valid subcommands: current, monthly","code":1,"error_type":"client_error"}` + "\n"},
+		{[]string{"help", "cities", "serch"}, unknownSerchInCities},
+		{[]string{"help", "cities", "serch", "--"}, unknownSerchInCities},
+		{[]string{"help", "cities", "serch", "-q", "Miami"}, unknownSerchInCities},
+		{[]string{"help", "serch"}, `{"error":"unknown command \"serch\" for \"shovels\"","code":1,"error_type":"client_error"}` + "\n"},
 	}
 	for _, tc := range cases {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
@@ -101,9 +105,9 @@ func TestGroupHelpReadsNoConfig(t *testing.T) {
 	}
 }
 
-// TestValidCommandPathIsNotRejected pins that a path that names a subcommand
-// still runs that subcommand when a bundled help flag, an empty argument or a
-// lone "-" stands in it.
+// TestValidCommandPathIsNotRejected pins that a path that names a command still
+// runs that command when a bundled help flag, an empty argument or a lone "-"
+// stands in it, or when it is the topic of help.
 func TestValidCommandPathIsNotRejected(t *testing.T) {
 	cases := []struct {
 		args []string
@@ -112,6 +116,9 @@ func TestValidCommandPathIsNotRejected(t *testing.T) {
 		{[]string{"cities", "-hq", "search", "Miami"}, []string{"cities", "search", "--help"}},
 		{[]string{"cities", "", "search", "-q", "Miami", "--dry-run"}, []string{"cities", "search", "-q", "Miami", "--dry-run"}},
 		{[]string{"cities", "-", "search", "-q", "Miami", "--dry-run"}, []string{"cities", "search", "-q", "Miami", "--dry-run"}},
+		{[]string{"help", "cities", "get", "some-geo-id"}, []string{"cities", "get", "--help"}},
+		{[]string{"help", "--", "cities", "--limit", "5"}, []string{"cities", "--help"}},
+		{[]string{"help", "cities", "--help"}, []string{"help", "--help"}},
 	}
 	for _, tc := range cases {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
