@@ -1,0 +1,40 @@
+# Stage 2 of swiss-review. The check runs no model. It runs the swiss-review
+# check action of the public repository ShovelsAI/swiss-review-check at the
+# tag v1, so a fix of the check reaches every repository when the tag moves.
+name: Swiss review
+
+on:
+  pull_request:
+    # edited: a new base branch changes the patch-id without a push.
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: read
+
+# Runs of the same pull request and head wait for each other, also across base
+# branches, so the action's check of the current base and head and its post never
+# overlap with another run's. A run of another head does not wait. The default
+# queue keeps 1 pending run and replaces it, so a rerun of an older event would
+# drop the pending run of the current base: queue: max keeps every run.
+concurrency:
+  group: swiss-review-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+  queue: max
+
+jobs:
+  swiss-review-lookup:
+    name: swiss-review-lookup
+    runs-on: ubuntu-latest
+    steps:
+      # The pull_request event checks out a merge commit by default. The
+      # patch-id is defined on the branch head against its merge base.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: ShovelsAI/swiss-review-check@v1
+        with:
+          github-token: ${{ github.token }}
+          # neutral while branch protection does not require the check, failure when it does.
+          missing-conclusion: neutral
