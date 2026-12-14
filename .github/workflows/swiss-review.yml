@@ -29,7 +29,7 @@ jobs:
     steps:
       # The pull_request event checks out a merge commit by default. The
       # patch-id is defined on the branch head against its merge base.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
